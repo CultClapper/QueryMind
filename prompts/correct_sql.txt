@@ -1,0 +1,22 @@
+Correct the failed {dialect} query.
+
+Question:
+{question}
+
+Schema:
+{schema}
+
+Previous SQL:
+{sql}
+
+Database error:
+{error}
+
+Reason:
+{reason}
+
+Rules:
+- Return one corrected SELECT query only.
+- Use only the supplied schema.
+- Do not invent tables or columns.
+- Do not explain.

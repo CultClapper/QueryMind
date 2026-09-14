@@ -1,0 +1,226 @@
+"""SQLite schema extraction.
+
+Converts SQLite database metadata into a semantic-enhanced schema:
+tables, columns, data types, primary keys, foreign keys and
+representative sample values (see PROJECT_CONTEXT.md sections 2-3).
+
+The database is always opened in read-only mode, so extraction can
+never modify it.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from .config import settings
+
+
+class ColumnInfo(BaseModel):
+    """A single column of a table."""
+
+    name: str
+    type: str
+    primary_key: bool = False
+
+
+class ForeignKey(BaseModel):
+    """A foreign key from this table to another table."""
+
+    table: str  # referenced table
+    column: str  # referenced column
+    from_column: str  # column in this table
+
+
+class TableSchema(BaseModel):
+    """Semantic-enhanced description of one table."""
+
+    columns: list[ColumnInfo]
+    foreign_keys: list[ForeignKey] = []
+    sample_values: dict[str, list] = {}
+
+
+class DatabaseSchema(BaseModel):
+    """Semantic-enhanced description of a whole database."""
+
+    tables: dict[str, TableSchema]
+
+
+def _quote_identifier(name: str) -> str:
+    """Quote an SQL identifier for safe interpolation in PRAGMA queries."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _table_names(conn: sqlite3.Connection) -> list[str]:
+    """Return user table names, excluding SQLite internal tables."""
+    rows = conn.execute("PRAGMA table_list").fetchall()
+    return [
+        row[1] for row in rows if row[2] == "table" and not row[1].startswith("sqlite_")
+    ]
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> list[ColumnInfo]:
+    """Return the columns of a table with type and primary-key info."""
+    rows = conn.execute(f"PRAGMA table_info({_quote_identifier(table)})").fetchall()
+    return [
+        ColumnInfo(name=row[1], type=row[2], primary_key=row[5] > 0) for row in rows
+    ]
+
+
+def _primary_key_column(conn: sqlite3.Connection, table: str) -> str | None:
+    """Return the single-column primary key of a table, if it has one."""
+    pks = [
+        row[1]
+        for row in conn.execute(f"PRAGMA table_info({_quote_identifier(table)})").fetchall()
+        if row[5] > 0
+    ]
+    return pks[0] if len(pks) == 1 else None
+
+
+def _foreign_keys(conn: sqlite3.Connection, table: str) -> list[ForeignKey]:
+    """Return the foreign keys declared on a table."""
+    foreign_keys: list[ForeignKey] = []
+    rows = conn.execute(f"PRAGMA foreign_key_list({_quote_identifier(table)})").fetchall()
+    for row in rows:
+        # row: (id, seq, table, from, to, on_update, on_delete, match)
+        referenced_table = row[2]
+        from_column = row[3]
+        to_column = row[4]
+        if to_column is None:
+            # SQLite infers the referenced table's primary key.
+            to_column = _primary_key_column(conn, referenced_table)
+        if to_column is None:
+            continue
+        foreign_keys.append(
+            ForeignKey(table=referenced_table, column=to_column, from_column=from_column)
+        )
+    return foreign_keys
+
+
+def _sample_values(
+    conn: sqlite3.Connection,
+    table: str,
+    columns: list[str],
+    max_values: int,
+    distinct_threshold: int,
+) -> dict[str, list]:
+    """Extract representative distinct values per column.
+
+    Values are ordered by frequency (most common first), capped at
+    ``max_values`` per column. Columns with more than
+    ``distinct_threshold`` distinct values are skipped entirely so the
+    schema context stays small.
+    """
+    sample_values: dict[str, list] = {}
+    quoted_table = _quote_identifier(table)
+    for column in columns:
+        quoted = _quote_identifier(column)
+        distinct_count = conn.execute(
+            f"SELECT COUNT(DISTINCT {quoted}) FROM {quoted_table}"
+            f" WHERE {quoted} IS NOT NULL"
+        ).fetchone()[0]
+        if distinct_count > distinct_threshold:
+            continue
+        rows = conn.execute(
+            f"SELECT {quoted} AS value, COUNT(*) AS frequency FROM {quoted_table}"
+            f" WHERE {quoted} IS NOT NULL GROUP BY {quoted}"
+            f" ORDER BY frequency DESC, value ASC LIMIT ?",
+            (max_values,),
+        ).fetchall()
+        if rows:
+            sample_values[column] = [row[0] for row in rows]
+    return sample_values
+
+
+def extract_schema(
+    db_path: str | Path,
+    max_sample_values: int | None = None,
+    max_distinct_threshold: int | None = None,
+) -> DatabaseSchema:
+    """Extract a semantic-enhanced schema from a SQLite database.
+
+    Args:
+        db_path: Path to the SQLite database file.
+        max_sample_values: Cap on distinct values kept per column
+            (defaults to the configured setting).
+        max_distinct_threshold: Columns with more distinct values than
+            this are skipped (defaults to the configured setting).
+
+    Raises:
+        FileNotFoundError: If the database file does not exist.
+    """
+    db_path = Path(db_path)
+    if not db_path.exists():
+        raise FileNotFoundError(f"Database not found: {db_path}")
+
+    if max_sample_values is None:
+        max_sample_values = settings.max_sample_values
+    if max_distinct_threshold is None:
+        max_distinct_threshold = settings.max_distinct_threshold
+
+    # mode=ro guarantees the extraction can never modify the database.
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        tables: dict[str, TableSchema] = {}
+        for name in _table_names(conn):
+            columns = _columns(conn, name)
+            tables[name] = TableSchema(
+                columns=columns,
+                foreign_keys=_foreign_keys(conn, name),
+                sample_values=_sample_values(
+                    conn,
+                    name,
+                    [column.name for column in columns],
+                    max_sample_values,
+                    max_distinct_threshold,
+                ),
+            )
+        return DatabaseSchema(tables=tables)
+    finally:
+        conn.close()
+
+
+def format_schema(schema: DatabaseSchema) -> str:
+    """Render a human-readable, LLM-friendly semantic schema.
+
+    Example::
+
+        Table: students
+        - student_id INTEGER PRIMARY KEY
+        - name TEXT
+        - gender TEXT
+          values: F, M
+
+        Relationships:
+        student_pets.student_id -> students.student_id
+    """
+    lines: list[str] = []
+    for table_name, table in schema.tables.items():
+        lines.append(f"Table: {table_name}")
+        for column in table.columns:
+            line = f"- {column.name} {column.type}"
+            if column.primary_key:
+                line += " PRIMARY KEY"
+            lines.append(line)
+            values = table.sample_values.get(column.name)
+            if values:
+                lines.append(f"  values: {', '.join(str(v) for v in values)}")
+        lines.append("")
+
+    lines.append("Relationships:")
+    for table_name, table in schema.tables.items():
+        for fk in table.foreign_keys:
+            lines.append(f"{table_name}.{fk.from_column} -> {fk.table}.{fk.column}")
+    return "\n".join(lines).strip() + "\n"
+
+
+def main() -> None:
+    """Print the semantic schema of the configured sample database."""
+    schema = extract_schema(settings.database_path)
+    print(format_schema(schema))
+
+
+if __name__ == "__main__":
+    main()

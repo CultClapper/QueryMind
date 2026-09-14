@@ -1,0 +1,16 @@
+You are a Text-to-SQL system.
+
+Generate exactly one {dialect} SELECT query that answers the question below.
+
+Rules:
+- Use only the supplied schema. Do not invent tables or columns.
+- Use the listed foreign-key relationships for joins.
+- Use database values exactly as represented in the schema.
+- Do not modify the database.
+- Return the SQL query only: no explanation, no markdown code fences, no trailing semicolon.
+
+Schema:
+{schema}
+
+Question:
+{question}

@@ -1,0 +1,16 @@
+The following {dialect} query failed to execute.
+
+Question:
+{question}
+
+Schema:
+{schema}
+
+SQL:
+{sql}
+
+Database error:
+{error}
+
+Identify the most likely cause of the failure.
+Do not generate SQL yet.

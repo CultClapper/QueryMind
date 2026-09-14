@@ -1,0 +1,15 @@
+Explain the following {dialect} query in plain language.
+
+Question:
+{question}
+
+SQL:
+{sql}
+
+Result columns:
+{columns}
+
+Write a concise explanation (2-3 sentences) of what the query does:
+which tables it reads, how they are joined, what it filters,
+aggregates or groups, and what it returns.
+Do not repeat the SQL code itself.
