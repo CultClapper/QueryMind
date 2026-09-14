@@ -150,3 +150,4 @@ pytest
 - `app.py` — FastAPI layer: `POST /query`, `GET /health`, `GET /schema`
 - `src/config.py` — central settings from `.env` (database, sample-value caps, LLM, execution, refinement, explanation)
 - `tests/` — pytest suite# QueryMind
+# QueryMind
