@@ -151,3 +151,4 @@ pytest
 - `src/config.py` — central settings from `.env` (database, sample-value caps, LLM, execution, refinement, explanation)
 - `tests/` — pytest suite# QueryMind
 
+# QueryMind
