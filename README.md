@@ -45,7 +45,9 @@ Execute again).
 
 **Sprint 9 — pipeline orchestrator:** `src/pipeline.py` wires
 retrieval → generation → validation → execution → refinement into a
-single `QueryMindPipeline().run(question) -> QueryMindResult`.**Sprint 10 — query explanation:** `src/explainer.py` generates a
+single `QueryMindPipeline().run(question) -> QueryMindResult`.
+
+**Sprint 10 — query explanation:** `src/explainer.py` generates a
 concise plain-language explanation of the final SQL, wired into
 `QueryMindResult.explanation` (toggle via `ENABLE_EXPLANATION`). The
 MVP pipeline from §27 is complete.
