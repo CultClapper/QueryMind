@@ -1,0 +1,66 @@
+[
+  {
+    "id": "q1",
+    "question": "Which students own dogs?",
+    "expected_sql": "SELECT s.name FROM students s JOIN student_pets sp ON s.student_id = sp.student_id JOIN pets p ON sp.pet_id = p.pet_id WHERE p.pet_type = 'dog' ORDER BY s.name",
+    "expected_result": [["Alice"], ["Elena"], ["Farid"], ["Meera"]],
+    "difficulty": "easy",
+    "intent": "JOIN_QUERY"
+  },
+  {
+    "id": "q2",
+    "question": "How many female students own pets?",
+    "expected_sql": "SELECT COUNT(DISTINCT s.student_id) FROM students s JOIN student_pets sp ON s.student_id = sp.student_id WHERE s.gender = 'F'",
+    "expected_result": [[5]],
+    "difficulty": "easy",
+    "intent": "COUNT"
+  },
+  {
+    "id": "q3",
+    "question": "Show pets owned by Computer Science students.",
+    "expected_sql": "SELECT p.pet_name FROM pets p JOIN student_pets sp ON p.pet_id = sp.pet_id JOIN students s ON sp.student_id = s.student_id WHERE s.department = 'Computer Science' ORDER BY p.pet_name",
+    "expected_result": [["Luna"], ["Max"], ["Rex"], ["Whiskers"]],
+    "difficulty": "medium",
+    "intent": "JOIN_QUERY"
+  },
+  {
+    "id": "q4",
+    "question": "Which female students own dogs?",
+    "expected_sql": "SELECT s.name FROM students s JOIN student_pets sp ON s.student_id = sp.student_id JOIN pets p ON sp.pet_id = p.pet_id WHERE s.gender = 'F' AND p.pet_type = 'dog' ORDER BY s.name",
+    "expected_result": [["Alice"], ["Elena"], ["Meera"]],
+    "difficulty": "easy",
+    "intent": "JOIN_QUERY"
+  },
+  {
+    "id": "q5",
+    "question": "Which departments have students who own cats?",
+    "expected_sql": "SELECT DISTINCT s.department FROM students s JOIN student_pets sp ON s.student_id = sp.student_id JOIN pets p ON sp.pet_id = p.pet_id WHERE p.pet_type = 'cat' ORDER BY s.department",
+    "expected_result": [["Civil"], ["Computer Science"]],
+    "difficulty": "medium",
+    "intent": "JOIN_QUERY"
+  },
+  {
+    "id": "q6",
+    "question": "How many pets does each student own?",
+    "expected_sql": "SELECT s.name, COUNT(*) FROM students s JOIN student_pets sp ON s.student_id = sp.student_id GROUP BY s.student_id, s.name ORDER BY s.name",
+    "expected_result": [["Alice", 2], ["Bob", 1], ["Carlos", 1], ["Diana", 1], ["Elena", 1], ["Farid", 1], ["Grace", 1], ["Meera", 1]],
+    "difficulty": "hard",
+    "intent": "GROUP_BY"
+  },
+  {
+    "id": "q7",
+    "question": "Which students own more than one pet?",
+    "expected_sql": "SELECT s.name FROM students s JOIN student_pets sp ON s.student_id = sp.student_id GROUP BY s.student_id, s.name HAVING COUNT(*) > 1 ORDER BY s.name",
+    "expected_result": [["Alice"]],
+    "difficulty": "hard",
+    "intent": "AGGREGATION"
+  },
+  {
+    "id": "q8",
+    "question": "Which department has the most students?",
+    "expected_sql": "SELECT department FROM students GROUP BY department ORDER BY COUNT(*) DESC LIMIT 1",
+    "expected_result": [["Computer Science"]],
+    "difficulty": "hard",
+    "intent": "AGGREGATION"
+  }
+]

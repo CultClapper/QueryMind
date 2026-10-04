@@ -55,6 +55,11 @@ MVP pipeline from §27 is complete.
 **Sprint 11 — FastAPI layer:** `app.py` exposes the pipeline over HTTP
 (§22): `POST /query`, `GET /health`, `GET /schema`.
 
+**Sprint 12 — evaluation:** `src/evaluation.py` +
+`data/evaluation_questions.json` measure the pipeline against a
+reference question set (§13–§14): execution success rate, execution
+accuracy, first-pass vs refined accuracy, average refinement attempts.
+
 
 ## Setup
 
@@ -130,6 +135,36 @@ Other endpoints: `GET /health`, `GET /schema`. Interactive docs at
 <http://localhost:8000/docs>. Without an API key, run the server with
 `LLM_PROVIDER=fake` to try it end-to-end.
 
+## Evaluate
+
+`data/evaluation_questions.json` holds reference questions with a
+canonical SQL answer and the expected result rows (§14 format: `id`,
+`question`, `expected_sql`, `expected_result`, `difficulty`, `intent`)
+— the four sample questions plus harder aggregation, grouping and
+ordering cases.
+
+Correctness is judged by comparing execution **results**, not SQL
+strings: row order is ignored and logically equivalent queries count as
+correct (§14).
+
+```bash
+python -m src.evaluation                     # configured provider
+LLM_PROVIDER=fake python -m src.evaluation   # deterministic, no key
+python -m src.evaluation --questions path/to/other.json
+```
+
+Reported metrics (§13):
+
+- **Execution success rate** — share of questions whose SQL executes
+- **Execution accuracy** — share whose results match the expected rows
+- **First-pass accuracy** — share correct on the first attempt
+- **Refined accuracy** — share correct only after refinement
+- **Average refinement attempts** — mean refinement cycles per question
+
+A test also re-validates the dataset itself: every `expected_sql` is
+executed against `database/sample.db` and must reproduce
+`expected_result`.
+
 ## Run tests
 
 ```bash
@@ -149,8 +184,8 @@ pytest
 - `src/refiner.py` — error-driven SQL correction with bounded retries
 - `src/pipeline.py` — full pipeline: question → QueryMindResult
 - `src/explainer.py` — plain-language explanation of the final SQL
+- `src/evaluation.py` — evaluation runner: success rate, accuracy, first-pass vs refined, refinement attempts
+- `data/evaluation_questions.json` — reference question dataset (§14 format)
 - `app.py` — FastAPI layer: `POST /query`, `GET /health`, `GET /schema`
 - `src/config.py` — central settings from `.env` (database, sample-value caps, LLM, execution, refinement, explanation)
-- `tests/` — pytest suite# QueryMind
-
-# QueryMind
+- `tests/` — pytest suite
