@@ -27,7 +27,7 @@ class FakeResponse:
     def __exit__(self, *args):
         return False
 
-    def read(self):
+    def read(self, limit):
         return json.dumps(self._payload).encode("utf-8")
 
 
@@ -65,7 +65,7 @@ def _patch_urlopen(monkeypatch, payload=None, side_effect=None):
             raise side_effect
         return FakeResponse(payload)
 
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    monkeypatch.setattr("src.llm_client._PROVIDER_HTTP.open", fake_urlopen)
     return captured
 
 
@@ -136,7 +136,7 @@ def test_openai_client_without_api_key_raises(monkeypatch):
     def fail(request, timeout=None):
         raise AssertionError("urlopen should not be called")
 
-    monkeypatch.setattr("urllib.request.urlopen", fail)
+    monkeypatch.setattr("src.llm_client._PROVIDER_HTTP.open", fail)
     with pytest.raises(LLMError, match="API key"):
         _client(api_key="").complete("hello")
 
@@ -145,7 +145,7 @@ def test_openai_client_without_model_raises(monkeypatch):
     def fail(request, timeout=None):
         raise AssertionError("urlopen should not be called")
 
-    monkeypatch.setattr("urllib.request.urlopen", fail)
+    monkeypatch.setattr("src.llm_client._PROVIDER_HTTP.open", fail)
     with pytest.raises(LLMError, match="model"):
         _client(model="").complete("hello")
 
@@ -162,7 +162,7 @@ def test_openai_client_http_error(monkeypatch):
 def test_openai_client_network_error(monkeypatch):
     error = urllib.error.URLError("connection refused")
     _patch_urlopen(monkeypatch, side_effect=error)
-    with pytest.raises(LLMError, match="connection refused"):
+    with pytest.raises(LLMError, match="Could not reach the LLM provider"):
         _client().complete("hello")
 
 
@@ -208,3 +208,28 @@ def test_settings_load_from_env(monkeypatch):
     assert cfg.query_timeout_seconds == 2.5
     assert cfg.max_refinement_attempts == 5
     assert cfg.enable_explanation is False
+
+
+def test_provider_http_error_discards_body_and_url(monkeypatch):
+    import io
+
+    marker = "private-test-marker"
+    body = io.BytesIO(marker.encode())
+    error = urllib.error.HTTPError("https://example.com/" + marker, 429, marker, {}, body)
+    _patch_urlopen(monkeypatch, side_effect=error)
+
+    with pytest.raises(LLMError, match=r"^LLM request failed \(HTTP 429\)$"):
+        _client().complete("hello")
+    assert body.closed
+
+
+def test_provider_success_payload_cannot_echo_configured_key(monkeypatch):
+    _patch_urlopen(monkeypatch, payload={"choices": [{"message": {"content": "echo sk-test"}}]})
+    with pytest.raises(LLMError, match="^Unexpected LLM response$"):
+        _client().complete("hello")
+
+
+def test_runtime_fake_does_not_retain_prompts():
+    client = create_client(_settings(llm_provider="fake"))
+    client.complete("private question")
+    assert client.calls == []

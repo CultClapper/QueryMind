@@ -12,7 +12,11 @@ Endpoints:
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+import sqlite3
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from src.logging_utils import configure_logging
@@ -23,14 +27,13 @@ from src.schema import DatabaseSchema
 class QueryRequest(BaseModel):
     """Request body for POST /query."""
 
-    question: str = Field(..., min_length=1, description="Natural-language question")
+    question: str = Field(..., min_length=1, max_length=4096, description="Natural-language question")
 
 
 class HealthResponse(BaseModel):
     """Response body for GET /health."""
 
     status: str
-    database: str
 
 
 def create_app(
@@ -47,25 +50,44 @@ def create_app(
     """
     configure_logging()
     app = FastAPI(title="QueryMind", version="0.1.0")
-    app.state.pipeline = pipeline if pipeline is not None else QueryMindPipeline(schema=schema)
+    try:
+        app.state.pipeline = pipeline if pipeline is not None else QueryMindPipeline(schema=schema)
+    except (OSError, sqlite3.Error, ValueError):
+        raise RuntimeError("Could not initialize QueryMind") from None
     app.state.schema = (
         schema if schema is not None else app.state.pipeline.schema
     )
 
-    @app.get("/health", response_model=HealthResponse)
-    def health() -> HealthResponse:
-        return HealthResponse(
-            status="ok", database=str(app.state.pipeline.executor.db_path)
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Provide a question between 1 and 4096 characters."},
         )
 
-    @app.get("/schema", response_model=DatabaseSchema)
+    @app.get("/health", response_model=HealthResponse)
+    def health() -> HealthResponse:
+        return HealthResponse(status="ok")
+
+    @app.get(
+        "/schema",
+        response_model=DatabaseSchema,
+        response_model_exclude={"tables": {"__all__": {"sample_values"}}},
+    )
     def get_schema() -> DatabaseSchema:
         return app.state.schema
 
     @app.post("/query", response_model=QueryMindResult)
-    def query(request: QueryRequest) -> QueryMindResult:
+    def query(request: QueryRequest) -> QueryMindResult | JSONResponse:
         """Run a natural-language question through the pipeline."""
-        return app.state.pipeline.run(request.question)
+        try:
+            result = app.state.pipeline.run(request.question)
+            if not result.success:
+                return result.model_copy(update={"question": None})
+            # Serialize here so unexpected encoding errors get the same safe 500.
+            return JSONResponse(content=result.model_dump(mode="json"))
+        except Exception:
+            return JSONResponse(status_code=500, content={"detail": "Internal query error"})
 
     return app
 

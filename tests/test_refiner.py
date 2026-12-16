@@ -59,7 +59,7 @@ def test_refine_reaches_retry_limit(db_schema, db_path):
     assert result.success is False
     assert result.attempts == 2
     assert result.sql == "SELECT name FROM nope2"
-    assert "no such table: nope2" in (result.error or "")
+    assert "no such table" in (result.error or "")
 
 
 def test_refine_treats_unsafe_sql_as_retryable(db_schema, db_path):

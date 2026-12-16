@@ -153,7 +153,7 @@ def extract_schema(
     """
     db_path = Path(db_path)
     if not db_path.exists():
-        raise FileNotFoundError(f"Database not found: {db_path}")
+        raise FileNotFoundError("Configured database was not found")
 
     if max_sample_values is None:
         max_sample_values = settings.max_sample_values
@@ -161,7 +161,7 @@ def extract_schema(
         max_distinct_threshold = settings.max_distinct_threshold
 
     # mode=ro guarantees the extraction can never modify the database.
-    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         tables: dict[str, TableSchema] = {}
         for name in _table_names(conn):

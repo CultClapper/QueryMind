@@ -1,13 +1,4 @@
-"""Structured logging for QueryMind.
-
-Every pipeline run emits one JSON log line carrying the full request
-context: request id, question, retrieved schema, generated and refined
-SQL, validation result, execution outcome, refinement reason, attempt
-count, latency, model name and token usage.
-
-Secrets are never logged: the LLM API key stays inside the client and
-appears in no log record.
-"""
+"""Structured logging and request-scoped model usage for QueryMind."""
 
 from __future__ import annotations
 
@@ -16,6 +7,9 @@ import logging
 import sys
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 
@@ -50,8 +44,6 @@ class JsonFormatter(logging.Formatter):
         qm = getattr(record, "qm", None)
         if isinstance(qm, dict):
             payload.update(qm)
-        if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, default=str)
 
 
@@ -90,73 +82,47 @@ class TokenUsage(BaseModel):
     llm_time_ms: float = 0.0
 
 
-class _CallRecord(BaseModel):
-    """Usage of a single LLM completion call."""
-
-    prompt_tokens: int
-    completion_tokens: int
-    duration_ms: float
-
-
 class UsageTrackingClient(LLMClient):
-    """Wraps any LLMClient and records usage of every completion call.
-
-    The wrapper is transparent: provider/model are delegated and the
-    completion is returned unchanged. ``usage_since(mark)`` aggregates
-    the calls made after ``mark`` (a previously captured
-    ``len(self.calls)``), so concurrent runs each report their own
-    usage.
-    """
+    """Accumulate completion metrics only within the active request."""
 
     def __init__(self, inner: LLMClient) -> None:
         super().__init__(provider=inner.provider, model=inner.model)
         self.inner = inner
-        self.calls: list[_CallRecord] = []
+        self._usage: ContextVar[TokenUsage | None] = ContextVar("querymind_usage", default=None)
+
+    @contextmanager
+    def track(self) -> Iterator[TokenUsage]:
+        usage = TokenUsage()
+        token = self._usage.set(usage)
+        try:
+            yield usage
+        finally:
+            self._usage.reset(token)
 
     def complete(self, prompt: str) -> LLMCompletion:
+        usage = self._usage.get()
+        if usage is None:
+            return self.inner.complete(prompt)
         start = time.perf_counter()
-        completion = self.inner.complete(prompt)
-        self.calls.append(
-            _CallRecord(
-                prompt_tokens=completion.usage.prompt_tokens or 0,
-                completion_tokens=completion.usage.completion_tokens or 0,
-                duration_ms=(time.perf_counter() - start) * 1000,
-            )
-        )
-        return completion
-
-    def usage_since(self, mark: int) -> TokenUsage:
-        """Aggregate usage of the calls made after ``mark``."""
-        recent = self.calls[mark:]
-        return TokenUsage(
-            llm_calls=len(recent),
-            prompt_tokens=sum(call.prompt_tokens for call in recent),
-            completion_tokens=sum(call.completion_tokens for call in recent),
-            llm_time_ms=sum(call.duration_ms for call in recent),
-        )
+        try:
+            completion = self.inner.complete(prompt)
+            usage.prompt_tokens += completion.usage.prompt_tokens or 0
+            usage.completion_tokens += completion.usage.completion_tokens or 0
+            return completion
+        finally:
+            usage.llm_calls += 1
+            usage.llm_time_ms += (time.perf_counter() - start) * 1000
 
 
 class RequestLogRecord(BaseModel):
-    """One structured log record per pipeline run.
-
-    Field mapping from the spec: ``attempts`` is the spec's
-    attempt_count, ``success``/``error`` cover execution_success /
-    execution_error, and ``model`` is the model name.
-    """
+    """Operational metadata with no request or provider text."""
 
     request_id: str
-    question: str
-    retrieved_tables: list[str] = Field(default_factory=list)
-    retrieved_columns: dict[str, list[str]] = Field(default_factory=dict)
-    generated_sql: str | None = None
-    refined_sql: str | None = None
-    validation_result: str | None = None
     success: bool = False
     error: str | None = None
-    refinement_reason: str | None = None
     attempts: int = 0
+    truncated: bool = False
     latency_ms: float = 0.0
-    model: str | None = None
     token_usage: TokenUsage = Field(default_factory=TokenUsage)
     stage_timings_ms: dict[str, float] = Field(default_factory=dict)
 

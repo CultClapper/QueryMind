@@ -55,14 +55,14 @@ def test_retry_limit_reached(db_schema, db_path):
     result = _pipeline(db_schema, db_path, client).run(QUESTION)
     assert result.success is False
     assert result.attempts == 3
-    assert "no such table: nope2" in (result.error or "")
+    assert "no such table" in (result.error or "")
 
 
 def test_unsafe_sql_rejected(db_schema, db_path):
     client = FakeLLMClient(responses=["DROP TABLE students"])
     result = _pipeline(db_schema, db_path, client).run(QUESTION)
     assert result.success is False
-    assert "keyword not allowed" in (result.error or "")
+    assert "SQL rejected by read-only policy" in (result.error or "")
     assert result.attempts == 0
 
 
@@ -85,7 +85,7 @@ def test_llm_error_returns_error_result(db_schema, db_path):
     client = FakeLLMClient(responses=[])
     result = _pipeline(db_schema, db_path, client).run(QUESTION)
     assert result.success is False
-    assert "out of canned responses" in (result.error or "")
+    assert "Model request failed" in (result.error or "")
 
 
 def test_explanation_included_on_success(db_schema, db_path):

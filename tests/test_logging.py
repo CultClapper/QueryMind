@@ -7,7 +7,7 @@ import logging
 import pytest
 
 from src.executor import SQLExecutor
-from src.llm_client import FakeLLMClient
+from src.llm_client import FakeLLMClient, LLMError
 from src.logging_utils import (
     JsonFormatter,
     RequestLogRecord,
@@ -107,14 +107,15 @@ def test_usage_tracking_client_delegates_and_accumulates():
     assert tracker.provider == fake.provider
     assert tracker.model == fake.model
 
-    tracker.complete("one two three")
-    tracker.complete("four five")
-    usage = tracker.usage_since(0)
+    with tracker.track() as usage:
+        tracker.complete("one two three")
+        tracker.complete("four five")
     assert usage.llm_calls == 2
-    assert usage.prompt_tokens == 5  # FakeLLMClient counts words
+    assert usage.prompt_tokens == 5
     assert usage.completion_tokens == 5
     assert usage.llm_time_ms >= 0
-    assert tracker.usage_since(1).llm_calls == 1
+    with tracker.track() as next_usage:
+        assert next_usage.llm_calls == 0
 
 
 # ---------------------------------------------------------------------------
@@ -129,17 +130,10 @@ def test_pipeline_logs_successful_run(capture, db_path, db_schema):
 
     log = _single_log(capture)
     assert log["request_id"]
-    assert log["question"] == "Which students own dogs?"
-    assert set(log["retrieved_tables"]) == {"students", "pets", "student_pets"}
-    assert log["retrieved_columns"]["students"]  # columns recorded per table
-    assert "JOIN" in log["generated_sql"]
-    assert log["validation_result"] == "ok"
-    assert log["refined_sql"] is None
     assert log["success"] is True
     assert log["error"] is None
     assert log["attempts"] == 1
     assert log["latency_ms"] >= 0
-    assert log["model"] == "fake-model"
     assert log["token_usage"]["llm_calls"] == 1
     assert log["token_usage"]["prompt_tokens"] > 0
     for stage in ("retrieval_ms", "generation_ms", "execution_ms"):
@@ -149,7 +143,9 @@ def test_pipeline_logs_successful_run(capture, db_path, db_schema):
     line = JsonFormatter().format(capture[0])
     payload = json.loads(line)
     assert payload["event"] == "pipeline_run"
-    assert "api_key" not in json.dumps(payload)
+    assert "Which students own dogs?" not in json.dumps(payload)
+    assert "generated_sql" not in payload
+    assert "retrieved_columns" not in payload
 
 
 def test_pipeline_logs_refined_run(capture, db_path, db_schema):
@@ -163,9 +159,6 @@ def test_pipeline_logs_refined_run(capture, db_path, db_schema):
     log = _single_log(capture)
     assert log["success"] is True
     assert log["attempts"] == 2
-    assert log["generated_sql"] == BROKEN_SQL
-    assert log["refined_sql"] == CANONICAL_SQL
-    assert log["refinement_reason"]
     assert log["token_usage"]["llm_calls"] == 3  # generate + reflect + correct
     assert "refinement_ms" in log["stage_timings_ms"]
 
@@ -180,8 +173,6 @@ def test_pipeline_logs_unsafe_sql(capture, db_path, db_schema):
     log = _single_log(capture)
     assert log["success"] is False
     assert log["attempts"] == 0
-    assert log["generated_sql"] == "DELETE FROM students"
-    assert log["validation_result"] not in (None, "", "ok")
     assert log["error"]
 
 
@@ -193,14 +184,13 @@ def test_pipeline_logs_llm_error(capture, db_path, db_schema):
         enable_explanation=False,
     )
     result = pipeline.run("Which students own dogs?")
-    assert not result.success and "ran out of canned responses" in result.error
+    assert not result.success and result.error == "Model request failed"
 
     log = _single_log(capture)
     assert log["success"] is False
     assert log["attempts"] == 0
-    assert log["generated_sql"] is None
-    assert "ran out of canned responses" in log["error"]
-    assert log["retrieved_tables"]  # retrieval happened before the failure
+    assert log["error"] == "Model request failed"
+    assert log["token_usage"]["llm_calls"] == 1
 
 
 def test_pipeline_logs_unexpected_exception_and_reraises(capture, db_path, db_schema):
@@ -219,8 +209,8 @@ def test_pipeline_logs_unexpected_exception_and_reraises(capture, db_path, db_sc
 
     log = _single_log(capture)
     assert log["success"] is False
-    assert log["error"].startswith("RuntimeError: boom")
-    assert log["validation_result"] == "ok"  # failed after validation
+    assert log["error"] == "Internal query error"
+    assert "boom" not in json.dumps(log)
 
 
 # ---------------------------------------------------------------------------
@@ -278,9 +268,50 @@ def test_configure_logging_supports_text_format(monkeypatch):
 def test_request_log_record_serializes():
     record = RequestLogRecord(
         request_id="r1",
-        question="q",
         token_usage=TokenUsage(llm_calls=1, prompt_tokens=10, completion_tokens=4),
     )
     payload = json.loads(record.model_dump_json())
     assert payload["token_usage"]["llm_calls"] == 1
     assert payload["success"] is False
+
+
+def test_parallel_queries_use_isolated_metrics_and_sanitized_errors(capture, db_path, db_schema):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from fastapi.testclient import TestClient
+
+    from app import create_app
+
+    barrier = Barrier(2)
+
+    def responder(prompt):
+        if "Write a concise explanation" in prompt:
+            return "Counts students."
+        barrier.wait(timeout=5)
+        if "private-test-marker" in prompt:
+            raise LLMError("provider diagnostics /private/path private-test-marker")
+        return "SELECT COUNT(*) FROM students"
+
+    pipeline = QueryMindPipeline(
+        client=FakeLLMClient(responder=responder, record_calls=False),
+        schema=db_schema, executor=SQLExecutor(db_path), enable_explanation=True,
+    )
+    with TestClient(create_app(pipeline=pipeline)) as client, ThreadPoolExecutor(2) as pool:
+        futures = [
+            pool.submit(client.post, "/query", json={"question": question})
+            for question in ("How many students?", "How many students private-test-marker?")
+        ]
+        success, failure = [future.result(timeout=10) for future in futures]
+
+    assert success.json()["rows"] == [[5]]
+    assert failure.json()["error"] == "Model request failed"
+    assert "private-test-marker" not in failure.text
+    records = [record.qm for record in capture if record.getMessage() == "pipeline_run"]
+    assert len(records) == 2
+    assert len({record["request_id"] for record in records}) == 2
+    by_outcome = {record["success"]: record for record in records}
+    assert by_outcome[True]["token_usage"]["llm_calls"] == 2
+    assert by_outcome[False]["token_usage"]["llm_calls"] == 1
+    assert by_outcome[False]["token_usage"]["prompt_tokens"] == 0
+    assert "private-test-marker" not in json.dumps(records)

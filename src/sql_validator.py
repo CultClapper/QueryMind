@@ -1,119 +1,87 @@
-"""Read-only SQL validation for QueryMind.
-
-Queries must be non-empty, contain exactly one statement, start with an
-allowed read-only keyword (SELECT, WITH, EXPLAIN) and never contain
-destructive or schema-changing keywords.
-
-The checks are intentionally strict and token-based rather than a full
-SQL parser: a banned keyword inside a string literal is rejected too.
-The lexical check can reject harmless queries and is paired with
-read-only SQLite execution.
-"""
+"""Lexical checks for one SQLite read query before engine authorization."""
 
 from __future__ import annotations
 
 import re
-import sqlite3
 
 from pydantic import BaseModel
 
-# Keywords that modify data or schema; rejected by default.
-DISALLOWED_KEYWORDS = frozenset(
-    {
-        "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE",
-        "CREATE", "REPLACE", "ATTACH", "DETACH", "PRAGMA",
-    }
+MAX_SQL_LENGTH = 64 * 1024
+_TOKENS = re.compile(
+    r"""--[^\n]*|/\*.*?(?:\*/|\Z)|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|"""
+    r"[A-Za-z_][A-Za-z_0-9]*|[^\t\n\r\f ]",
+    re.DOTALL,
 )
-
-# Keywords a read-only statement may start with.
-ALLOWED_START_KEYWORDS = frozenset({"SELECT", "WITH", "EXPLAIN"})
+_WRITE_KEYWORDS = frozenset(
+    "INSERT UPDATE DELETE DROP ALTER TRUNCATE CREATE REPLACE ATTACH DETACH PRAGMA".split()
+)
 
 
 class ValidationResult(BaseModel):
-    """Outcome of a safety validation."""
+    """Outcome of the lexical safety check."""
 
     valid: bool
     reason: str | None = None
 
 
 class UnsafeQueryError(ValueError):
-    """Raised when SQL fails safety validation."""
-
-
-def _strip_comments(sql: str) -> str:
-    """Remove -- line comments and /* */ block comments.
-
-    Note: string literals are not respected, so a '--' inside a string
-    may be treated as a comment. For safety validation this is
-    acceptable: the result either stays valid or is rejected.
-    """
-    result: list[str] = []
-    i = 0
-    n = len(sql)
-    while i < n:
-        if sql[i] == "-" and i + 1 < n and sql[i + 1] == "-":
-            j = sql.find("\n", i)
-            i = n if j == -1 else j + 1
-        elif sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
-            j = sql.find("*/", i + 2)
-            i = n if j == -1 else j + 2
-        else:
-            result.append(sql[i])
-            i += 1
-    return "".join(result)
-
-
-def _first_keyword(sql: str) -> str | None:
-    """The first identifier in SQL, uppercased (None if absent)."""
-    match = re.search(r"[A-Za-z_]+", sql)
-    return match.group(0).upper() if match else None
+    """Raised when a statement violates the read-only query policy."""
 
 
 def validate(sql: str) -> ValidationResult:
-    """Validate that SQL is safe to execute read-only.
+    """Check statement boundaries and the top-level verb.
 
-    Returns a ValidationResult; invalid results carry a reason. Raises
-    nothing — callers that want an exception use require_safe().
+    SQLite parses the original SQL and enforces authorization in the executor.
     """
     if not sql or not sql.strip():
         return ValidationResult(valid=False, reason="query is empty")
+    if len(sql) > MAX_SQL_LENGTH or "\0" in sql:
+        return ValidationResult(valid=False, reason="query exceeds SQL limits or contains invalid text")
 
-    stripped = _strip_comments(sql).strip()
+    tokens = []
+    ended = False
+    for match in _TOKENS.finditer(sql):
+        token = match[0]
+        if token.startswith(("--", "/*")):
+            continue
+        if ended:
+            return ValidationResult(valid=False, reason="multiple statements are not allowed")
+        if token in {"'", '"', "`", "["}:
+            return ValidationResult(valid=False, reason="incomplete or malformed SQL statement")
+        if token == ";":
+            ended = True
+        else:
+            tokens.append(token.upper())
 
-    # Exactly one statement: the only allowed semicolon is a trailing one.
-    body = stripped[:-1].rstrip() if stripped.endswith(";") else stripped
-    if ";" in body:
-        return ValidationResult(
-            valid=False, reason="multiple statements are not allowed"
-        )
+    if not tokens:
+        return ValidationResult(valid=False, reason="query is empty")
 
-    words = {w.upper() for w in re.findall(r"[A-Za-z_]+", body)}
-    banned = words & DISALLOWED_KEYWORDS
-    if banned:
-        keyword = sorted(banned)[0]
-        return ValidationResult(
-            valid=False,
-            reason=f"destructive or schema-changing keyword not allowed: {keyword}",
-        )
+    if tokens[0] == "EXPLAIN":
+        tokens = tokens[3:] if tokens[1:3] == ["QUERY", "PLAN"] else tokens[1:]
+    verb = tokens[0] if tokens else ""
+    if verb == "WITH":
+        depth = 0
+        verb = ""
+        previous = ""
+        for token in tokens[1:]:
+            if token == "(":
+                depth += 1
+            elif token == ")":
+                depth -= 1
+            elif depth == 0 and previous == ")" and (token == "SELECT" or token in _WRITE_KEYWORDS):
+                verb = token
+                break
+            previous = token
 
-    if _first_keyword(body) not in ALLOWED_START_KEYWORDS:
-        return ValidationResult(
-            valid=False,
-            reason="query must start with SELECT, WITH, or EXPLAIN",
-        )
-
-    # complete_statement needs a statement terminator to consider the
-    # input complete, so append one (body never contains ';' by now).
-    if not sqlite3.complete_statement(body + ";"):
-        return ValidationResult(
-            valid=False, reason="incomplete or malformed SQL statement"
-        )
-
+    if verb in _WRITE_KEYWORDS:
+        return ValidationResult(valid=False, reason=f"SQL keyword not allowed: {verb}")
+    if verb != "SELECT":
+        return ValidationResult(valid=False, reason="query must start with SELECT, WITH, or EXPLAIN for a read query")
     return ValidationResult(valid=True)
 
 
 def require_safe(sql: str) -> str:
-    """Validate SQL and raise UnsafeQueryError if it is not safe."""
+    """Reject SQL outside the supported read statement shape."""
     result = validate(sql)
     if not result.valid:
         raise UnsafeQueryError(result.reason or "unsafe SQL")

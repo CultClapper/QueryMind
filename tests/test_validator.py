@@ -104,9 +104,8 @@ def test_rejects_destructive_keywords(sql):
     assert "keyword not allowed" in (result.reason or "")
 
 
-def test_rejects_keyword_inside_string_literal():
-    # Strict, token-based: the word is present even inside quotes.
-    assert_invalid("SELECT 'DROP TABLE'", "keyword not allowed")
+def test_accepts_quoted_keywords_and_statement_markers():
+    assert_valid("""SELECT 'DROP TABLE; -- literal', "select", `update`, [delete] FROM students;""")
 
 
 # --- start keyword -------------------------------------------------------
@@ -136,3 +135,17 @@ def test_require_safe_returns_sql():
 def test_require_safe_raises_unsafe_query_error():
     with pytest.raises(UnsafeQueryError, match="keyword not allowed"):
         require_safe("DROP TABLE students;")
+
+
+@pytest.mark.parametrize("sql", [
+    "WITH candidates AS (SELECT 1) DELETE FROM students",
+    "EXPLAIN QUERY PLAN UPDATE students SET name = 'example'",
+    "SELECT 'literal; --'; /* ordinary comment */ SELECT 2",
+    "SELECT 1\0",
+])
+def test_rejects_non_read_or_invalid_statement_shapes(sql):
+    assert_invalid(sql)
+
+
+def test_supports_cte_named_after_function():
+    assert_valid("WITH replace(x) AS (VALUES (1)), other AS (SELECT x FROM replace) SELECT * FROM other")

@@ -8,7 +8,7 @@ python -m pytest -p no:cacheprovider -q
 python -m src.pipeline
 ```
 
-The Chinook tests verify the fixture digest, SQLite integrity, foreign keys, metadata, a representative retrieval, a read-only query, and HTTP response compatibility. See [README.md](../README.md#linux-setup) for the live smoke procedure. Fake-provider execution success measures plumbing. Assess SQL answer quality with a verified reference set and real generation.
+The Chinook tests verify the fixture digest, SQLite integrity, foreign keys, metadata, a representative retrieval, a read-only query, and HTTP response compatibility. See [README.md](../README.md#linux-setup) for the live smoke procedure. The security tests cover joins, CTEs and subqueries, literal and comment handling, denial of writes and unauthorized reads, timeouts, correction reauthorization, API truncation, sanitized errors, and overlapping requests. Fake-provider execution success measures plumbing. Assess SQL answer quality with a verified reference set and real generation.
 
 ## Chinook fixture
 

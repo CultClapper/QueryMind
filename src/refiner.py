@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from .config import settings
 from .executor import ExecutionResult, SQLExecutor
-from .llm_client import LLMClient
+from .llm_client import LLMClient, LLMError
 from .prompts import build_correction_prompt, build_reflection_prompt
 from .schema import DatabaseSchema
 from .sql_generator import normalize_sql
@@ -78,9 +78,12 @@ class SQLRefiner:
         current_error = error
         last_reason: str | None = None
         for attempt in range(1, self.max_attempts + 1):
-            reason = self._reflect(question, current_sql, current_error)
-            last_reason = reason
-            corrected = self._correct(question, current_sql, current_error, reason)
+            try:
+                reason = self._reflect(question, current_sql, current_error)
+                last_reason = reason
+                corrected = self._correct(question, current_sql, current_error, reason)
+            except LLMError:
+                return RefinementResult(attempts=attempt, error="Model request failed")
             if corrected is None:
                 return RefinementResult(
                     sql=None,
@@ -92,9 +95,9 @@ class SQLRefiner:
             current_sql = corrected
             try:
                 execution = self.executor.execute(current_sql)
-            except UnsafeQueryError as exc:
+            except UnsafeQueryError:
                 # Safety violations are treated as retryable failures.
-                current_error = str(exc)
+                current_error = "SQL rejected by read-only policy"
                 continue
             if execution.success:
                 return RefinementResult(
