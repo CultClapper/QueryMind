@@ -14,6 +14,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from .config import settings
+from .embeddings import Embedder, MiniLMEmbedder
 from .executor import ExecutionResult, SQLExecutor
 from .explainer import SQLExplainer
 from .llm_client import LLMClient, LLMError, ProviderMode, create_client
@@ -25,7 +26,7 @@ from .logging_utils import (
     new_request_id,
 )
 from .refiner import SQLRefiner
-from .retrieval import retrieve
+from .retrieval import RetrievalResult, RetrievalTrace, SchemaRetriever
 from .schema import DatabaseSchema, extract_schema
 from .sql_generator import SQLGenerator
 from .sql_validator import UnsafeQueryError
@@ -44,6 +45,7 @@ class QueryMindResult(BaseModel):
     truncated: bool = False
     error: str | None = None
     model_usage: TokenUsage | None = None
+    retrieval: RetrievalTrace | None = None
 
 
 class QueryMindPipeline:
@@ -57,6 +59,7 @@ class QueryMindPipeline:
         dialect: str = "SQLite",
         max_refinement_attempts: int | None = None,
         enable_explanation: bool | None = None,
+        embedder: Embedder | None = None,
     ) -> None:
         client = client if client is not None else create_client()
         # Wrap the client so every completion call is tracked for the
@@ -70,6 +73,12 @@ class QueryMindPipeline:
         self.schema = (
             schema if schema is not None else extract_schema(self.executor.db_path)
         )
+        if embedder is None and settings.embedding_model_dir is not None:
+            try:
+                embedder = MiniLMEmbedder(settings.embedding_model_dir)
+            except Exception:
+                raise ValueError("Could not initialize the configured MiniLM model") from None
+        self.retriever = SchemaRetriever(self.schema, embedder)
         self.dialect = dialect
         self.max_refinement_attempts = (
             max_refinement_attempts
@@ -82,10 +91,10 @@ class QueryMindPipeline:
             else settings.enable_explanation
         )
 
-    def _run(self, question: str, timings: dict[str, float], client: UsageTrackingClient) -> QueryMindResult:
-        stage = time.perf_counter()
-        retrieval = retrieve(question, self.schema)
-        timings["retrieval_ms"] = (time.perf_counter() - stage) * 1000
+    def _run(
+        self, question: str, timings: dict[str, float], client: UsageTrackingClient,
+        retrieval: RetrievalResult,
+    ) -> QueryMindResult:
         if not retrieval.context.tables:
             return QueryMindResult(
                 question=question,
@@ -177,10 +186,14 @@ class QueryMindPipeline:
         timings: dict[str, float] = {}
         start = time.perf_counter()
         result: QueryMindResult | None = None
+        retrieval: RetrievalResult | None = None
         client = self.client if provider is None else UsageTrackingClient(create_client(mode=provider))
         with client.track() as usage:
             try:
-                result = self._run(question, timings, client)
+                stage = time.perf_counter()
+                retrieval = self.retriever.retrieve(question)
+                timings["retrieval_ms"] = (time.perf_counter() - stage) * 1000
+                result = self._run(question, timings, client, retrieval)
             except LLMError as exc:
                 result = QueryMindResult(question=question, error=exc.public_message)
             finally:
@@ -196,7 +209,9 @@ class QueryMindPipeline:
                         stage_timings_ms=timings,
                     )
                 )
-        return result.model_copy(update={"model_usage": usage})
+        return result.model_copy(update={
+            "model_usage": usage, "retrieval": retrieval.public_trace() if retrieval is not None else None,
+        })
 
 
 def main() -> None:

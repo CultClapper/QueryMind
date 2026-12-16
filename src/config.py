@@ -57,6 +57,7 @@ class Settings:
     groq_model: str = "openai/gpt-oss-20b"
     gemini_api_key: str = field(default="", repr=False)
     gemini_model: str = "gemini-3.5-flash-lite"
+    embedding_model_dir: Path | None = None
 
 
 def _load_settings() -> Settings:
@@ -82,6 +83,7 @@ def _load_settings() -> Settings:
         groq_model=os.getenv("GROQ_MODEL", Settings.groq_model),
         gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
         gemini_model=os.getenv("GEMINI_MODEL", Settings.gemini_model),
+        embedding_model_dir=Path(model_dir) if (model_dir := os.getenv("EMBEDDING_MODEL_DIR")) else None,
     )
 
 

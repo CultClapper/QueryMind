@@ -1,6 +1,6 @@
 # QueryMind
 
-QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing is available. The analytics UI is planned.
+QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing and hybrid schema retrieval are available. The analytics UI is planned.
 
 ## Linux setup
 
@@ -24,6 +24,8 @@ curl -fsS http://127.0.0.1:8000/query \
 ```
 
 The server also exposes `GET /health` and `GET /schema`. For local overrides, create `.env` using [.env.example](.env.example) if it does not already exist. Keep the server bound to loopback. For Groq, Gemini, automatic fallback, and free-tier setup, see [Cloud providers](docs/ARCHITECTURE.md#cloud-providers).
+
+Optional CPU semantic retrieval uses a local MiniLM model. See [model setup and verification](docs/TESTING.md#optional-cpu-semantic-retrieval). The standard setup uses BM25 without model downloads.
 
 ## Project reference
 

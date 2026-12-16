@@ -42,10 +42,12 @@ def test_table_scores_ranked(db_schema):
     assert scores["students"] > scores["pets"] > scores["student_pets"]
 
 
-def test_fk_expansion_adds_join_tables(db_schema):
-    result = retrieve("List all students", db_schema)
+def test_fk_expansion_adds_only_connecting_tables(db_schema):
+    single = retrieve("List all students", db_schema)
+    assert set(single.context.tables) == {"students"}
+    result = retrieve("Which students own dogs?", db_schema)
     assert set(result.context.tables) == {"students", "student_pets", "pets"}
-    assert "pets" in result.expanded_tables
+    assert result.expanded_tables == ["student_pets"]
     assert {"pet_id"} <= {c.name for c in result.context.tables["pets"].columns}
 
 

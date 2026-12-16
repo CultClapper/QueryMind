@@ -1,0 +1,13 @@
+{
+  "Album": {"description": "Music releases in the catalog, one row per release with its title and recording artist.", "synonyms": ["release", "record"], "columns": {"Title": {"synonyms": ["release title"]}}},
+  "Artist": {"description": "Performers or groups credited on releases.", "synonyms": ["performer", "musician", "band"]},
+  "Customer": {"description": "Store customers, their contact details and country of residence.", "synonyms": ["buyer", "client", "shopper"]},
+  "Employee": {"description": "Store employees, supervisors and customer support representatives.", "synonyms": ["staff", "worker", "support representative", "manager", "supervisor"]},
+  "Genre": {"description": "Broad musical styles such as Rock and Jazz.", "synonyms": ["style", "musical category"]},
+  "Invoice": {"description": "One purchase receipt per order. Total is purchase revenue at receipt grain, and BillingCountry is the billing location.", "synonyms": ["receipt", "order", "purchase", "revenue", "sale"], "columns": {"Total": {"synonyms": ["invoice total", "receipt amount"]}, "InvoiceDate": {"synonyms": ["purchase date", "order date"]}, "BillingCountry": {"synonyms": ["billing location"]}}},
+  "InvoiceLine": {"description": "Items sold on each receipt. Item revenue is UnitPrice times Quantity. Use this grain for revenue by track or artist.", "synonyms": ["line item", "order item", "purchased item"], "columns": {"UnitPrice": {"synonyms": ["sale unit price"]}, "Quantity": {"synonyms": ["units sold"]}}},
+  "MediaType": {"description": "Digital file or encoding format, such as MPEG or AAC.", "synonyms": ["audio format", "file format", "encoding"]},
+  "Playlist": {"description": "Named listening lists or curated collections.", "synonyms": ["listening list", "collection"]},
+  "PlaylistTrack": {"description": "Many-to-many membership linking playlists to their tracks.", "synonyms": ["playlist membership"]},
+  "Track": {"description": "Individual songs in the catalog. Milliseconds measures duration. UnitPrice is the catalog price.", "synonyms": ["song", "tune", "recording"], "columns": {"Milliseconds": {"synonyms": ["duration", "runtime", "length"]}, "UnitPrice": {"synonyms": ["catalog price", "list price"]}, "Bytes": {"synonyms": ["file size"]}, "Composer": {"synonyms": ["songwriter"]}}}
+}

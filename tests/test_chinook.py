@@ -36,7 +36,9 @@ def test_chinook_schema_and_retrieval():
     }
     result = retrieve("How many tracks are there?", schema)
     assert result.table_scores["Track"] > 0
-    assert "Genre" in result.expanded_tables
+    assert list(result.context.tables) == ["Track"]
+    result = retrieve("Show tracks by genre", schema)
+    assert "Genre" in result.context.tables
     assert any(fk.table == "Genre" for fk in result.context.tables["Track"].foreign_keys)
 
 

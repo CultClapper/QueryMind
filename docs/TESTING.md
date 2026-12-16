@@ -58,3 +58,24 @@ done
 ```
 
 Regression tests mock cloud HTTP and need no keys or paid services.
+
+## Optional CPU semantic retrieval
+
+Install the tested CPU runtime and tokenizer in `.venv`. The model is the quantized [Xenova MiniLM ONNX conversion](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9), with about 23 MB of weights. ONNX Runtime avoids installing PyTorch or GPU runtimes. The application verifies both SHA-256 digests before loading, and inference has no network dependency.
+
+```bash
+python -m pip install onnxruntime==1.23.2 tokenizers==0.22.2
+model_dir=.cache/querymind-minilm
+mkdir -p "$model_dir"
+model_url=https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9
+curl -fsSL "$model_url/tokenizer.json" -o "$model_dir/tokenizer.json"
+curl -fsSL "$model_url/onnx/model_uint8.onnx" -o "$model_dir/model_uint8.onnx"
+EMBEDDING_MODEL_DIR="$model_dir" python -m uvicorn app:app --host 127.0.0.1
+```
+
+Unset `EMBEDDING_MODEL_DIR` to run BM25 without the model. Offline tests use deterministic embeddings to verify semantic ranking, fusion, and schema-cache reuse without requiring model files. The live retrieval smoke test adds two questions to the earlier Gemini baseline:
+
+- **List the available digital file types.** Compare the unordered names against `SELECT Name FROM MediaType`. MiniLM selected `MediaType` without keyword evidence.
+- **How many distinct performers occur in listening collections?** Compare the distinct artist count across `Album`, `Track`, `PlaylistTrack`, and `Playlist`. Check that the returned FK path connects `Artist` and `Playlist`.
+
+For comparison, disable explanations and record end-to-end latency and provider-reported prompt and completion tokens. Single cloud timings include network variation.

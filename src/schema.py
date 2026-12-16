@@ -10,12 +10,13 @@ never modify it.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
 from pydantic import BaseModel
 
-from .config import settings
+from .config import CHINOOK_PATH, PROJECT_ROOT, settings
 
 
 class ColumnInfo(BaseModel):
@@ -24,6 +25,7 @@ class ColumnInfo(BaseModel):
     name: str
     type: str
     primary_key: bool = False
+    synonyms: list[str] = []
 
 
 class ForeignKey(BaseModel):
@@ -38,6 +40,8 @@ class TableSchema(BaseModel):
     """Semantic-enhanced description of one table."""
 
     columns: list[ColumnInfo]
+    description: str = ""
+    synonyms: list[str] = []
     foreign_keys: list[ForeignKey] = []
     sample_values: dict[str, list] = {}
 
@@ -163,11 +167,22 @@ def extract_schema(
     # mode=ro guarantees the extraction can never modify the database.
     conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
     try:
+        metadata = (
+            json.loads((PROJECT_ROOT / "data" / "chinook_schema.json").read_text(encoding="utf-8"))
+            if db_path.resolve() == CHINOOK_PATH else {}
+        )
         tables: dict[str, TableSchema] = {}
         for name in _table_names(conn):
-            columns = _columns(conn, name)
+            notes = metadata.get(name, {})
+            column_notes = notes.get("columns", {})
+            columns = [
+                column.model_copy(update=column_notes.get(column.name, {}))
+                for column in _columns(conn, name)
+            ]
             tables[name] = TableSchema(
                 columns=columns,
+                description=notes.get("description", ""),
+                synonyms=notes.get("synonyms", []),
                 foreign_keys=_foreign_keys(conn, name),
                 sample_values=_sample_values(
                     conn,
@@ -198,6 +213,8 @@ def format_schema(schema: DatabaseSchema) -> str:
     lines: list[str] = []
     for table_name, table in schema.tables.items():
         lines.append(f"Table: {table_name}")
+        if table.description:
+            lines.append(table.description)
         for column in table.columns:
             line = f"- {column.name} {column.type}"
             if column.primary_key:

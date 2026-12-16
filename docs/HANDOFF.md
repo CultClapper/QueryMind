@@ -25,3 +25,22 @@ Status on 2026-12-16. Batch 01 was approved and completed. Batch 02 was approved
 - All three Groq requests returned the sanitized authentication failure. They took 89–99 ms end to end, executed no SQL, and reported no token usage. A separate read-only Groq model catalog request returned HTTP 403 without an invalid-key classification. A follow-up identified Cloudflare error 1010. With the same key and catalog endpoint, urllib's default User-Agent returned HTTP 403 and the truthful `QueryMind/0.1.0` identifier returned HTTP 200 with the configured model listed.
 - The Groq-only header fix passed all three live questions with `openai/gpt-oss-20b`, with one HTTP and one SQL attempt per question. End-to-end latency and input/output tokens were 533 ms and 494/30 for retrieval, 459 ms and 301/27 for aggregation, and 533 ms and 544/53 for the join.
 - Automatic fallback was reverified with mocked quota, timeout, network, and service failures. The full suite passed **214 tests** with the two existing deprecation warnings. Gemini's headers were unchanged and no live Gemini requests were repeated.
+
+## Batch 04 verification
+
+Batch 04 was approved after offline and live verification. Batch 05 awaits approval.
+
+- **220 tests passed**, up from 214, with one test-client deprecation warning in the installed environment. `pip check` passed. The suite covers compound identifiers, column-to-table scores, keyword and semantic retrieval, fusion, synonyms, irrelevant questions, join-path limits, cache reuse, and API sample-value privacy.
+- Gemini answered all five live Chinook questions correctly on the confirmed free-only project, with one provider call and one SQL attempt each. The first three match Batch 03's reference questions.
+
+| Case | Batch 03 latency | Batch 04 latency | Batch 03 input/output | Batch 04 input/output |
+| --- | ---: | ---: | ---: | ---: |
+| Retrieval | 1,634 ms | 1,242 ms | 449 / 10 | 128 / 10 |
+| Aggregation | 6,190 ms | 805 ms | 241 / 5 | 122 / 5 |
+| JOIN | 5,821 ms | 1,215 ms | 506 / 37 | 173 / 37 |
+| Semantic-only media type | — | 5,613 ms | — | 145 / 4 |
+| Four-hop playlist-to-artist join | — | 7,015 ms | — | 304 / 53 |
+
+The comparable questions used 423 prompt tokens, down from 1,196. End-to-end cloud timings are single observations and include provider and network variation. Groq was outside this batch's live checks.
+
+On the i5-10500H Linux laptop, one offline process used about 135 MiB peak RSS including the pipeline and ONNX runtime. Initialization took 231 ms, first hybrid retrieval 107 ms, and the warm median was 2.6 ms across 20 queries. MiniLM artifacts and runtime are optional for the standard BM25-only setup.

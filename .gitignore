@@ -14,3 +14,4 @@ database/*-shm
 database/*-journal
 .freebuff/
 !.gitignore
+.cache/
