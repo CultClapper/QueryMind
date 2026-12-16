@@ -5,9 +5,9 @@
 | 00 | Complete | Repository audit | Verified students-and-pets baseline and documented gaps |
 | 01 | Complete | Cleanup, canonical documentation, pinned Chinook | Chinook fixture integrity, legacy regressions, Linux API smoke |
 | 02 | Complete | SQL security and reliability | SQLite authorization, sanitized errors, isolated metrics, truncation, correction limits, and regression checks |
-| 03 | Planned | Cloud AI integration | Routing, fallback, private prompt context, metrics, and free-tier smoke tests where credentials permit |
-| Future | Planned | Hybrid retrieval | Traceable FK paths and scores |
+| 03 | Complete | Cloud AI integration | Routing, fallback, private prompt context, metrics, and free-tier smoke tests where credentials permit |
+| 04 | Planned | Hybrid retrieval | CPU semantic ranking, traceable FK paths and scores, live Chinook comparison |
 | Future | Planned | Intent, rules, clarification, and semantic review | Measured intent predictions and shared two-correction budget |
-| 04 | Planned | UI, history, export, benchmark | Local demo and results for 10–15 independently verified Chinook questions |
+| Future | Planned | UI, history, export, benchmark | Local demo and results for 10–15 independently verified Chinook questions |
 
 Defer conversational follow-ups until the core demo meets its acceptance criteria. Confirm free-tier models, data handling, and benchmark acceptance criteria before their implementation batches.

@@ -9,6 +9,7 @@ matters.
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,6 +23,40 @@ CORRECTION_TEMPLATE = "correct_sql.txt"
 EXPLANATION_TEMPLATE = "explain_sql.txt"
 
 
+# Exact public labels from the pinned Chinook fixture. Everything else,
+# including data from database overrides, is excluded unless it matches.
+_CLOUD_SAMPLES = {
+    "Genre": {"Name": frozenset({
+        "Alternative", "Alternative & Punk", "Blues", "Bossa Nova", "Classical",
+        "Comedy", "Drama", "Easy Listening", "Electronica/Dance", "Heavy Metal",
+        "Hip Hop/Rap", "Jazz", "Latin", "Metal", "Opera", "Pop", "R&B/Soul",
+        "Reggae", "Rock", "Rock And Roll", "Sci Fi & Fantasy", "Science Fiction",
+        "Soundtrack", "TV Shows", "World",
+    })},
+    "MediaType": {"Name": frozenset({
+        "AAC audio file", "MPEG audio file", "Protected AAC audio file",
+        "Protected MPEG-4 video file", "Purchased AAC audio file",
+    })},
+}
+_PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
+
+
+def cloud_schema_context(schema: DatabaseSchema) -> DatabaseSchema:
+    """Keep retrieved metadata with only explicitly approved sample labels."""
+    tables = {}
+    for name, table in schema.tables.items():
+        samples = {}
+        for column, allowed in _CLOUD_SAMPLES.get(name, {}).items():
+            values = [
+                value for value in table.sample_values.get(column, [])
+                if isinstance(value, str) and value in allowed
+            ]
+            if values:
+                samples[column] = values
+        tables[name] = table.model_copy(update={"sample_values": samples})
+    return schema.model_copy(update={"tables": tables})
+
+
 @lru_cache(maxsize=None)
 def _load_template(template_path: Path) -> str:
     """Read a prompt template file (cached for repeated calls)."""
@@ -29,15 +64,9 @@ def _load_template(template_path: Path) -> str:
 
 
 def _render(template_path: Path | str, **values: str) -> str:
-    """Fill {placeholders} in a template via manual replacement.
-
-    Manual replacement (not str.format) so braces in questions, schema
-    values or SQL can never break rendering.
-    """
+    """Substitute template placeholders without reinterpreting inserted text."""
     text = _load_template(Path(template_path))
-    for key, value in values.items():
-        text = text.replace("{" + key + "}", value)
-    return text
+    return _PLACEHOLDER.sub(lambda match: values.get(match[1], match[0]), text)
 
 
 def build_generation_prompt(

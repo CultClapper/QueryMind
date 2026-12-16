@@ -18,5 +18,3 @@ Reason:
 Rules:
 - Return one corrected SELECT query only.
 - Use only the supplied schema.
-- Do not invent tables or columns.
-- Do not explain.

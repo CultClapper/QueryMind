@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from .llm_client import LLMClient, LLMCompletion
+from .llm_client import LLMClient, LLMCompletion, LLMError, ProviderCall
 
 LOGGER_NAME = "querymind"
 
@@ -80,6 +80,8 @@ class TokenUsage(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     llm_time_ms: float = 0.0
+    fallback_used: bool = False
+    provider_calls: list[ProviderCall] = Field(default_factory=list)
 
 
 class UsageTrackingClient(LLMClient):
@@ -88,27 +90,41 @@ class UsageTrackingClient(LLMClient):
     def __init__(self, inner: LLMClient) -> None:
         super().__init__(provider=inner.provider, model=inner.model)
         self.inner = inner
-        self._usage: ContextVar[TokenUsage | None] = ContextVar("querymind_usage", default=None)
+        self._request: ContextVar[tuple[TokenUsage, LLMClient] | None] = ContextVar(
+            "querymind_llm_request", default=None,
+        )
 
     @contextmanager
     def track(self) -> Iterator[TokenUsage]:
         usage = TokenUsage()
-        token = self._usage.set(usage)
+        token = self._request.set((usage, self.inner.for_request()))
         try:
             yield usage
         finally:
-            self._usage.reset(token)
+            self._request.reset(token)
 
     def complete(self, prompt: str) -> LLMCompletion:
-        usage = self._usage.get()
-        if usage is None:
+        request = self._request.get()
+        if request is None:
             return self.inner.complete(prompt)
+        usage, client = request
         start = time.perf_counter()
         try:
-            completion = self.inner.complete(prompt)
+            completion = client.complete(prompt)
             usage.prompt_tokens += completion.usage.prompt_tokens or 0
             usage.completion_tokens += completion.usage.completion_tokens or 0
+            usage.fallback_used |= completion.fallback_used
+            usage.provider_calls.extend(completion.provider_calls or (
+                ProviderCall(
+                    provider=client.provider, model=completion.model, usage=completion.usage,
+                    latency_ms=(time.perf_counter() - start) * 1000,
+                ),
+            ))
             return completion
+        except LLMError as exc:
+            usage.fallback_used |= exc.fallback_used
+            usage.provider_calls.extend(exc.provider_calls)
+            raise
         finally:
             usage.llm_calls += 1
             usage.llm_time_ms += (time.perf_counter() - start) * 1000

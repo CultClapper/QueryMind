@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from .config import settings
 from .executor import ExecutionResult, SQLExecutor
 from .llm_client import LLMClient, LLMError
-from .prompts import build_correction_prompt, build_reflection_prompt
+from .prompts import build_correction_prompt, build_reflection_prompt, cloud_schema_context
 from .schema import DatabaseSchema
 from .sql_generator import normalize_sql
 from .sql_validator import UnsafeQueryError
@@ -41,7 +41,7 @@ class SQLRefiner:
         max_attempts: int = settings.max_refinement_attempts,
     ) -> None:
         self.client = client
-        self.schema_context = schema_context
+        self.schema_context = schema_context if client.provider == "fake" else cloud_schema_context(schema_context)
         self.executor = executor if executor is not None else SQLExecutor()
         self.dialect = dialect
         self.max_attempts = max(0, min(max_attempts, 2))
@@ -82,8 +82,8 @@ class SQLRefiner:
                 reason = self._reflect(question, current_sql, current_error)
                 last_reason = reason
                 corrected = self._correct(question, current_sql, current_error, reason)
-            except LLMError:
-                return RefinementResult(attempts=attempt, error="Model request failed")
+            except LLMError as exc:
+                return RefinementResult(attempts=attempt, error=exc.public_message)
             if corrected is None:
                 return RefinementResult(
                     sql=None,
@@ -92,13 +92,13 @@ class SQLRefiner:
                     reason=reason,
                     error="LLM produced no usable SQL during refinement",
                 )
-            current_sql = corrected
             try:
-                execution = self.executor.execute(current_sql)
+                execution = self.executor.execute(corrected)
             except UnsafeQueryError:
                 # Safety violations are treated as retryable failures.
                 current_error = "SQL rejected by read-only policy"
                 continue
+            current_sql = corrected
             if execution.success:
                 return RefinementResult(
                     sql=current_sql,

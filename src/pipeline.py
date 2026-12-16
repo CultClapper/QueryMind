@@ -16,9 +16,10 @@ from pydantic import BaseModel
 from .config import settings
 from .executor import ExecutionResult, SQLExecutor
 from .explainer import SQLExplainer
-from .llm_client import LLMClient, LLMError, create_client
+from .llm_client import LLMClient, LLMError, ProviderMode, create_client
 from .logging_utils import (
     RequestLogRecord,
+    TokenUsage,
     UsageTrackingClient,
     log_pipeline_run,
     new_request_id,
@@ -42,6 +43,7 @@ class QueryMindResult(BaseModel):
     attempts: int = 0
     truncated: bool = False
     error: str | None = None
+    model_usage: TokenUsage | None = None
 
 
 class QueryMindPipeline:
@@ -79,9 +81,8 @@ class QueryMindPipeline:
             if enable_explanation is not None
             else settings.enable_explanation
         )
-        self.explainer = SQLExplainer(self.client, dialect=self.dialect)
 
-    def _run(self, question: str, timings: dict[str, float]) -> QueryMindResult:
+    def _run(self, question: str, timings: dict[str, float], client: UsageTrackingClient) -> QueryMindResult:
         stage = time.perf_counter()
         retrieval = retrieve(question, self.schema)
         timings["retrieval_ms"] = (time.perf_counter() - stage) * 1000
@@ -94,7 +95,7 @@ class QueryMindPipeline:
 
         # 2. Generate preliminary SQL.
         stage = time.perf_counter()
-        generated = SQLGenerator(self.client, dialect=self.dialect).generate(
+        generated = SQLGenerator(client, dialect=self.dialect).generate(
             question, retrieval.context
         )
         timings["generation_ms"] = (time.perf_counter() - stage) * 1000
@@ -119,13 +120,13 @@ class QueryMindPipeline:
                 attempts=1,
                 truncated=execution.truncated,
                 explanation=self._explain(
-                    question, generated.sql, execution, timings
+                    question, generated.sql, execution, timings, client
                 ),
             )
 
         stage = time.perf_counter()
         refiner = SQLRefiner(
-            self.client,
+            client,
             retrieval.context,
             executor=self.executor,
             dialect=self.dialect,
@@ -142,7 +143,7 @@ class QueryMindPipeline:
                 rows=refinement.execution.rows,
                 attempts=1 + refinement.attempts,
                 truncated=refinement.execution.truncated,
-                explanation=self._explain(question, refinement.sql, refinement.execution, timings),
+                explanation=self._explain(question, refinement.sql, refinement.execution, timings, client),
             )
         return QueryMindResult(
             question=question,
@@ -156,6 +157,7 @@ class QueryMindPipeline:
         sql: str,
         execution: ExecutionResult,
         timings: dict[str, float],
+        client: UsageTrackingClient,
     ) -> str | None:
         """Explain a successful query; best-effort (None on failure)."""
         if not self.enable_explanation:
@@ -163,23 +165,24 @@ class QueryMindPipeline:
         stage = time.perf_counter()
         explanation: str | None
         try:
-            explanation = self.explainer.explain(question, sql, execution)
+            explanation = SQLExplainer(client, dialect=self.dialect).explain(question, sql, execution)
         except LLMError:
             explanation = None
         timings["explanation_ms"] = (time.perf_counter() - stage) * 1000
         return explanation
 
-    def run(self, question: str) -> QueryMindResult:
+    def run(self, question: str, *, provider: ProviderMode | None = None) -> QueryMindResult:
         """Run a question and log only operational metrics."""
         request_id = new_request_id()
         timings: dict[str, float] = {}
         start = time.perf_counter()
         result: QueryMindResult | None = None
-        with self.client.track() as usage:
+        client = self.client if provider is None else UsageTrackingClient(create_client(mode=provider))
+        with client.track() as usage:
             try:
-                result = self._run(question, timings)
-            except LLMError:
-                result = QueryMindResult(question=question, error="Model request failed")
+                result = self._run(question, timings, client)
+            except LLMError as exc:
+                result = QueryMindResult(question=question, error=exc.public_message)
             finally:
                 log_pipeline_run(
                     RequestLogRecord(
@@ -193,7 +196,7 @@ class QueryMindPipeline:
                         stage_timings_ms=timings,
                     )
                 )
-        return result
+        return result.model_copy(update={"model_usage": usage})
 
 
 def main() -> None:

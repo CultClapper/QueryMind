@@ -10,7 +10,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from .llm_client import LLMClient, LLMUsage
-from .prompts import build_generation_prompt
+from .prompts import build_generation_prompt, cloud_schema_context
 from .schema import DatabaseSchema
 
 
@@ -61,6 +61,8 @@ class SQLGenerator:
             The normalized SQL (None if the model produced no usable
             SQL) together with the raw response and usage details.
         """
+        if self.client.provider != "fake":
+            schema_context = cloud_schema_context(schema_context)
         prompt = build_generation_prompt(
             question, schema_context, dialect=self.dialect
         )

@@ -19,6 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from src.llm_client import ProviderMode
 from src.logging_utils import configure_logging
 from src.pipeline import QueryMindPipeline, QueryMindResult
 from src.schema import DatabaseSchema
@@ -28,6 +29,7 @@ class QueryRequest(BaseModel):
     """Request body for POST /query."""
 
     question: str = Field(..., min_length=1, max_length=4096, description="Natural-language question")
+    provider: ProviderMode | None = None
 
 
 class HealthResponse(BaseModel):
@@ -62,7 +64,7 @@ def create_app(
     async def invalid_request(_request: Request, _exc: RequestValidationError) -> JSONResponse:
         return JSONResponse(
             status_code=422,
-            content={"detail": "Provide a question between 1 and 4096 characters."},
+            content={"detail": "Provide a question between 1 and 4096 characters and a supported provider when specified."},
         )
 
     @app.get("/health", response_model=HealthResponse)
@@ -81,7 +83,7 @@ def create_app(
     def query(request: QueryRequest) -> QueryMindResult | JSONResponse:
         """Run a natural-language question through the pipeline."""
         try:
-            result = app.state.pipeline.run(request.question)
+            result = app.state.pipeline.run(request.question, provider=request.provider)
             if not result.success:
                 return result.model_copy(update={"question": None})
             # Serialize here so unexpected encoding errors get the same safe 500.

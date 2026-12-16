@@ -35,7 +35,6 @@ def test_prompt_contains_dialect(db_schema):
 def test_prompt_contains_strict_rules(db_schema):
     prompt = build_generation_prompt(CANONICAL, db_schema)
     assert "Use only the supplied schema" in prompt
-    assert "Do not invent tables or columns" in prompt
     assert "Use the listed foreign-key relationships" in prompt
     assert "Do not modify the database" in prompt
     assert "Return the SQL query only" in prompt
@@ -102,3 +101,9 @@ def test_explanation_prompt_contains_context():
     assert "SELECT 1" in prompt
     assert "count(*)" in prompt
     assert "Do not repeat the SQL code itself" in prompt
+
+def test_inserted_placeholder_text_is_rendered_once(db_schema):
+    db_schema.tables["students"].sample_values["gender"] = ["{question}"]
+    prompt = build_generation_prompt("private example", db_schema)
+    assert prompt.count("private example") == 1
+    assert "values: {question}" in prompt

@@ -5,7 +5,7 @@ file) with sensible defaults, so modules stay stateless and testable.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -44,7 +44,7 @@ class Settings:
     max_distinct_threshold: int
     llm_provider: str
     llm_model: str
-    llm_api_key: str
+    llm_api_key: str = field(repr=False)
     llm_base_url: str
     llm_timeout_seconds: float
     max_result_rows: int
@@ -53,6 +53,10 @@ class Settings:
     enable_explanation: bool
     log_level: str = "INFO"
     log_format: str = "json"
+    groq_api_key: str = field(default="", repr=False)
+    groq_model: str = "openai/gpt-oss-20b"
+    gemini_api_key: str = field(default="", repr=False)
+    gemini_model: str = "gemini-3.5-flash-lite"
 
 
 def _load_settings() -> Settings:
@@ -67,13 +71,17 @@ def _load_settings() -> Settings:
         llm_model=os.getenv("LLM_MODEL", ""),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         llm_base_url=os.getenv("LLM_BASE_URL", ""),
-        llm_timeout_seconds=_env_float("LLM_TIMEOUT_SECONDS", 60.0),
+        llm_timeout_seconds=_env_float("LLM_TIMEOUT_SECONDS", 15.0),
         max_result_rows=_env_int("MAX_RESULT_ROWS", 100),
         query_timeout_seconds=_env_float("QUERY_TIMEOUT_SECONDS", 10.0),
         max_refinement_attempts=_env_int("MAX_REFINEMENT_ATTEMPTS", 2),
         enable_explanation=_env_bool("ENABLE_EXPLANATION", True),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         log_format=os.getenv("LOG_FORMAT", "json"),
+        groq_api_key=os.getenv("GROQ_API_KEY", ""),
+        groq_model=os.getenv("GROQ_MODEL", Settings.groq_model),
+        gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
+        gemini_model=os.getenv("GEMINI_MODEL", Settings.gemini_model),
     )
 
 

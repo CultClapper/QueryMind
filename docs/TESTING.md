@@ -33,3 +33,28 @@ DATABASE_PATH="$fixture_dir/sample.db" LLM_PROVIDER=fake \
 ```
 
 For future Chinook evaluations, supply an explicitly matched dataset with `--questions`. Review reference results independently and define order, ties, and truncation behavior before scoring.
+
+## Cloud smoke test
+
+After confirming the provider account and selected model are free-tier eligible, put keys in the ignored `.env`. Use `ENABLE_EXPLANATION=false` for a one-completion first-pass smoke test. With Uvicorn on loopback, send the three questions below to each explicit provider. Verify the answer against the pinned fixture, check that all calls used the selected provider with fallback disabled, and record the returned model, latency, and reported input and output tokens.
+
+| Query type | Question | Expected answer |
+| --- | --- | --- |
+| Retrieval | What is the title of the album with AlbumId 1? | For Those About To Rock We Salute You |
+| Aggregation | How many tracks are there? | 3503 |
+| JOIN | What is the artist name for the album with AlbumId 1? | AC/DC |
+
+```bash
+for provider in groq gemini; do
+  for question in \
+    'What is the title of the album with AlbumId 1?' \
+    'How many tracks are there?' \
+    'What is the artist name for the album with AlbumId 1?'; do
+    curl -fsS http://127.0.0.1:8000/query \
+      -H 'Content-Type: application/json' \
+      -d "{\"question\":\"$question\",\"provider\":\"$provider\"}"
+  done
+done
+```
+
+Regression tests mock cloud HTTP and need no keys or paid services.
