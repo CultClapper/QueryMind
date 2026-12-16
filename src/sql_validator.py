@@ -1,14 +1,13 @@
 """Read-only SQL validation for QueryMind.
 
-Centralized safety checks (see PROJECT_CONTEXT.md sections 6 and 8):
-queries must be non-empty, contain exactly one statement, start with an
+Queries must be non-empty, contain exactly one statement, start with an
 allowed read-only keyword (SELECT, WITH, EXPLAIN) and never contain
 destructive or schema-changing keywords.
 
 The checks are intentionally strict and token-based rather than a full
 SQL parser: a banned keyword inside a string literal is rejected too.
-This is fail-safe — harmless queries may occasionally be rejected, but
-unsafe ones never pass.
+The lexical check can reject harmless queries and is paired with
+read-only SQLite execution.
 """
 
 from __future__ import annotations

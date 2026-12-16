@@ -1,8 +1,5 @@
 """Unit tests for src.retrieval."""
 
-import pytest
-
-from src.config import settings
 from src.retrieval import retrieve
 from src.schema import extract_schema, format_schema
 
@@ -103,10 +100,8 @@ def test_retrieved_schema_formats(db_schema):
     assert "student_pets.student_id -> students.student_id" in text
 
 
-def test_retrieve_real_sample_db():
-    if not settings.database_path.exists():
-        pytest.skip("database/sample.db has not been created; run python create_db.py")
-    schema = extract_schema(settings.database_path)
+def test_retrieve_real_sample_db(regression_db_path):
+    schema = extract_schema(regression_db_path)
     result = retrieve(CANONICAL, schema)
     assert set(result.context.tables) == {"students", "pets", "student_pets"}
     assert result.matched_values["pets"]["pet_type"] == ["dog"]

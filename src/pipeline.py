@@ -1,8 +1,7 @@
 """Pipeline orchestration for QueryMind.
 
 Wires schema extraction, retrieval, SQL generation, validation,
-execution and refinement into a single entry point (see
-PROJECT_CONTEXT.md section 13):
+execution and refinement into a single entry point:
 
     QueryMindPipeline().run(question) -> QueryMindResult
 """
@@ -78,10 +77,10 @@ class QueryMindPipeline:
             if isinstance(client, UsageTrackingClient)
             else UsageTrackingClient(client)
         )
-        self.schema = (
-            schema if schema is not None else extract_schema(settings.database_path)
-        )
         self.executor = executor if executor is not None else SQLExecutor()
+        self.schema = (
+            schema if schema is not None else extract_schema(self.executor.db_path)
+        )
         self.dialect = dialect
         self.max_refinement_attempts = (
             max_refinement_attempts
@@ -275,15 +274,11 @@ def main() -> None:
 
     from .llm_client import FakeLLMClient
 
-    question = "How many female students own dogs?"
+    question = "How many tracks are there?"
     client = FakeLLMClient(
         responses=[
-            "SELECT count(*) FROM students s "
-            "JOIN student_pets sp ON s.student_id = sp.student_id "
-            "JOIN pets p ON sp.pet_id = p.pet_id "
-            "WHERE s.gender = 'F' AND p.pet_type = 'dog'",
-            "The query joins students with their pets, keeps only "
-            "female students who own dogs, and returns the count.",
+            "SELECT COUNT(*) FROM Track",
+            "The query counts the tracks in the music catalog.",
         ]
     )
     pipeline = QueryMindPipeline(client=client)

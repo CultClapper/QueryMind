@@ -2,7 +2,7 @@
 
 Selects the most relevant subset of a database schema for a
 natural-language question, turning the full semantic schema into a
-compact, question-specific context (see PROJECT_CONTEXT.md section 4).
+compact, question-specific context.
 
 Signals used (simple and dependency-free):
 
@@ -15,7 +15,7 @@ Signals used (simple and dependency-free):
 
 Retained columns are the scored ones plus primary keys, foreign-key
 columns and "name"-like columns. The last is a pragmatic heuristic:
-entity-listing questions such as "Which students own dogs?" need the
+entity-listing questions such as "Show tracks by genre" need the
 entity's name column even though the word "name" never appears in the
 question. Without it the model would be forced to hallucinate columns,
 the most common Text-to-SQL failure mode.
@@ -270,7 +270,7 @@ def main() -> None:
     from .config import settings
     from .schema import extract_schema, format_schema
 
-    question = "How many female students own dogs?"
+    question = "Show tracks by genre."
     schema = extract_schema(settings.database_path)
     result = retrieve(question, schema)
     print(f"Question: {question}\n")

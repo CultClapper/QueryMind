@@ -1,0 +1,35 @@
+# Testing
+
+From the activated `.venv` at the repository root:
+
+```bash
+python -m pip check
+python -m pytest -p no:cacheprovider -q
+python -m src.pipeline
+```
+
+The Chinook tests verify the fixture digest, SQLite integrity, foreign keys, metadata, a representative retrieval, a read-only query, and HTTP response compatibility. See [README.md](../README.md#linux-setup) for the live smoke procedure. Fake-provider execution success measures plumbing. Assess SQL answer quality with a verified reference set and real generation.
+
+## Chinook fixture
+
+`database/Chinook_Sqlite.sqlite` is the unmodified binary from the [official Chinook v1.4.5 release](https://github.com/lerocha/chinook-database/releases/tag/v1.4.5), tag commit `4a944a942426e1f3263fe539155fb7ef92b04b4a`. The [upstream MIT notice](../database/LICENSE-Chinook.md) accompanies it. A checkout supplies the fixture without a setup-time network download.
+
+```bash
+printf '%s\n' 'bdf635be69850bd3be09c9a2dbeef7ddfb80036bd3ef3381383cd03b61e4a61a  database/Chinook_Sqlite.sqlite' | sha256sum -c -
+python -m pytest -q tests/test_chinook.py
+```
+
+To recover a missing fixture, download the [exact release asset](https://github.com/lerocha/chinook-database/releases/download/v1.4.5/Chinook_Sqlite.sqlite) to a temporary path, verify the same SHA-256 against that path, then copy into the missing destination. Review unexpected contents before replacing any database.
+
+## Legacy regression
+
+`data/evaluation_questions.json` contains the eight students-and-pets regression questions. The default app uses Chinook. To exercise the legacy evaluation CLI, choose a new path and explicitly pair the database and question file:
+
+```bash
+fixture_dir="$(mktemp -d)"
+python create_db.py "$fixture_dir/sample.db"
+DATABASE_PATH="$fixture_dir/sample.db" LLM_PROVIDER=fake \
+  python -m src.evaluation --questions data/evaluation_questions.json
+```
+
+For future Chinook evaluations, supply an explicitly matched dataset with `--questions`. Review reference results independently and define order, ties, and truncation behavior before scoring.

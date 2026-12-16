@@ -1,7 +1,7 @@
 """SQL execution for QueryMind.
 
 Executes validated, read-only SQL against a SQLite database and returns
-a structured result (see PROJECT_CONTEXT.md section 9). The connection
+a structured result. The connection
 is opened read-only (mode=ro) and with query_only=ON as defense in
 depth, so even a statement that slipped past validation cannot modify
 the database.
@@ -138,9 +138,8 @@ def main() -> None:
     """Run a sample query and print the structured result."""
     executor = SQLExecutor()
     sql = (
-        "SELECT s.name, p.pet_name, p.pet_type FROM students s "
-        "JOIN student_pets sp ON s.student_id = sp.student_id "
-        "JOIN pets p ON sp.pet_id = p.pet_id ORDER BY s.name"
+        "SELECT Track.Name, Genre.Name AS Genre FROM Track "
+        "JOIN Genre USING (GenreId) ORDER BY Track.TrackId LIMIT 5"
     )
     print(executor.execute(sql).model_dump())
 

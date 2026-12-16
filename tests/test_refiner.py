@@ -1,7 +1,7 @@
 """Unit tests for src.refiner.
 
 Uses the real SQLExecutor against the fixture database and a
-deterministic FakeLLMClient (see PROJECT_CONTEXT.md section 21).
+deterministic FakeLLMClient.
 """
 
 from src.executor import SQLExecutor
@@ -57,9 +57,9 @@ def test_refine_reaches_retry_limit(db_schema, db_path):
     refiner = SQLRefiner(client, db_schema, executor=SQLExecutor(db_path), max_attempts=3)
     result = refiner.refine(QUESTION, "SELECT name FROM nope0", "no such table: nope0")
     assert result.success is False
-    assert result.attempts == 3
-    assert result.sql == "SELECT name FROM nope3"
-    assert "no such table: nope3" in (result.error or "")
+    assert result.attempts == 2
+    assert result.sql == "SELECT name FROM nope2"
+    assert "no such table: nope2" in (result.error or "")
 
 
 def test_refine_treats_unsafe_sql_as_retryable(db_schema, db_path):

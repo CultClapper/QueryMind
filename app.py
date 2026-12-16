@@ -1,4 +1,4 @@
-"""QueryMind FastAPI application (PROJECT_CONTEXT.md section 22).
+"""QueryMind FastAPI application.
 
 Run with::
 
@@ -15,10 +15,9 @@ from __future__ import annotations
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from src.config import settings
 from src.logging_utils import configure_logging
 from src.pipeline import QueryMindPipeline, QueryMindResult
-from src.schema import DatabaseSchema, extract_schema
+from src.schema import DatabaseSchema
 
 
 class QueryRequest(BaseModel):
@@ -44,13 +43,13 @@ def create_app(
         pipeline: A pre-configured pipeline (mainly for tests); defaults
             to one built from settings.
         schema: A pre-extracted schema (mainly for tests); defaults to
-            extracting from the configured database.
+            using the pipeline schema.
     """
     configure_logging()
     app = FastAPI(title="QueryMind", version="0.1.0")
-    app.state.pipeline = pipeline if pipeline is not None else QueryMindPipeline()
+    app.state.pipeline = pipeline if pipeline is not None else QueryMindPipeline(schema=schema)
     app.state.schema = (
-        schema if schema is not None else extract_schema(settings.database_path)
+        schema if schema is not None else app.state.pipeline.schema
     )
 
     @app.get("/health", response_model=HealthResponse)

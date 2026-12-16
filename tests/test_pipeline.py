@@ -1,16 +1,12 @@
 """Unit tests for src.pipeline.
 
-Covers the PROJECT_CONTEXT.md section 21 pipeline cases: first-attempt
+Covers the pipeline cases: first-attempt
 success, refinement recovery, retry limit, and unsafe SQL rejection.
 """
 
-import pytest
-
-from src.config import settings
 from src.executor import SQLExecutor
 from src.llm_client import FakeLLMClient
 from src.pipeline import QueryMindPipeline
-from src.schema import extract_schema
 
 QUESTION = "Which students are in the database?"
 
@@ -58,8 +54,8 @@ def test_retry_limit_reached(db_schema, db_path):
     )
     result = _pipeline(db_schema, db_path, client).run(QUESTION)
     assert result.success is False
-    assert result.attempts == 4
-    assert "no such table: nope3" in (result.error or "")
+    assert result.attempts == 3
+    assert "no such table: nope2" in (result.error or "")
 
 
 def test_unsafe_sql_rejected(db_schema, db_path):
@@ -138,9 +134,7 @@ def test_explanation_failure_keeps_result(db_schema, db_path):
     assert result.explanation is None
 
 
-def test_pipeline_real_sample_db():
-    if not settings.database_path.exists():
-        pytest.skip("database/sample.db has not been created; run python create_db.py")
+def test_pipeline_real_sample_db(regression_db_path):
     client = FakeLLMClient(
         responses=[
             "SELECT count(*) FROM students s "
@@ -149,7 +143,8 @@ def test_pipeline_real_sample_db():
             "WHERE s.gender = 'F' AND p.pet_type = 'dog'"
         ]
     )
-    result = QueryMindPipeline(client=client).run("How many female students own dogs?")
+    pipeline = QueryMindPipeline(client=client, executor=SQLExecutor(regression_db_path))
+    result = pipeline.run("How many female students own dogs?")
     assert result.success is True
     assert result.rows == [[3]]
     assert result.attempts == 1

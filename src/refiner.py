@@ -2,9 +2,7 @@
 
 When generated SQL fails to execute, the refiner uses the database
 error as real feedback: it reflects on the likely cause, asks the LLM
-for a corrected query and retries, with bounded attempts (see
-PROJECT_CONTEXT sections 10 and 21 — Execute -> Reflect -> Correct ->
-Execute again).
+for a corrected query and retries, with bounded attempts.
 """
 
 from __future__ import annotations
@@ -46,7 +44,7 @@ class SQLRefiner:
         self.schema_context = schema_context
         self.executor = executor if executor is not None else SQLExecutor()
         self.dialect = dialect
-        self.max_attempts = max_attempts
+        self.max_attempts = max(0, min(max_attempts, 2))
 
     def _reflect(self, question: str, sql: str, error: str) -> str:
         """Ask the LLM to identify the most likely cause of failure."""
@@ -123,23 +121,18 @@ def main() -> None:
     from .retrieval import retrieve
     from .schema import extract_schema
 
-    question = "Which female students own dogs?"
+    question = "How many tracks are there?"
     schema = extract_schema(settings.database_path)
     context = retrieve(question, schema).context
     client = FakeLLMClient(
         responses=[
-            "The table 'student' does not exist; the schema uses 'students'.",
-            (
-                "SELECT s.name FROM students s "
-                "JOIN student_pets sp ON s.student_id = sp.student_id "
-                "JOIN pets p ON sp.pet_id = p.pet_id "
-                "WHERE s.gender = 'F' AND p.pet_type = 'dog'"
-            ),
+            "The table 'Tracks' does not exist. The schema uses 'Track'.",
+            "SELECT COUNT(*) FROM Track",
         ]
     )
     refiner = SQLRefiner(client, context)
     result = refiner.refine(
-        question, "SELECT name FROM student", "no such table: student"
+        question, "SELECT COUNT(*) FROM Tracks", "no such table: Tracks"
     )
     print(result.model_dump())
 

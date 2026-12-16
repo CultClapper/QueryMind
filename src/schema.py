@@ -2,7 +2,7 @@
 
 Converts SQLite database metadata into a semantic-enhanced schema:
 tables, columns, data types, primary keys, foreign keys and
-representative sample values (see PROJECT_CONTEXT.md sections 2-3).
+representative sample values.
 
 The database is always opened in read-only mode, so extraction can
 never modify it.
@@ -187,14 +187,13 @@ def format_schema(schema: DatabaseSchema) -> str:
 
     Example::
 
-        Table: students
-        - student_id INTEGER PRIMARY KEY
-        - name TEXT
-        - gender TEXT
-          values: F, M
+        Table: Track
+        - TrackId INTEGER PRIMARY KEY
+        - Name TEXT
+        - GenreId INTEGER
 
         Relationships:
-        student_pets.student_id -> students.student_id
+        Track.GenreId -> Genre.GenreId
     """
     lines: list[str] = []
     for table_name, table in schema.tables.items():
@@ -217,7 +216,7 @@ def format_schema(schema: DatabaseSchema) -> str:
 
 
 def main() -> None:
-    """Print the semantic schema of the configured sample database."""
+    """Print the semantic schema of the configured database."""
     schema = extract_schema(settings.database_path)
     print(format_schema(schema))
 

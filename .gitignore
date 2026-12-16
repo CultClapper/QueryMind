@@ -1,0 +1,16 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+!.env.example
+database/*.db
+database/*.sqlite
+!database/Chinook_Sqlite.sqlite
+database/*-wal
+database/*-shm
+database/*-journal
+.freebuff/
+!.gitignore

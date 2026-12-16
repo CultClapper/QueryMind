@@ -1,4 +1,4 @@
-"""Unit tests for the FastAPI layer (app.py, PROJECT_CONTEXT.md section 22)."""
+"""Unit tests for the FastAPI layer (app.py)."""
 
 import pytest
 from fastapi.testclient import TestClient

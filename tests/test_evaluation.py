@@ -128,9 +128,9 @@ def test_dataset_questions_are_well_formed():
         assert question.intent.strip(), question.id
 
 
-def test_dataset_ground_truth_matches_sample_database():
+def test_dataset_ground_truth_matches_sample_database(regression_db_path):
     """Every expected_result must equal its expected_sql on sample.db."""
-    executor = SQLExecutor()
+    executor = SQLExecutor(regression_db_path)
     for question in load_questions():
         execution = executor.execute(question.expected_sql)
         assert execution.success, f"{question.id}: {execution.error}"
@@ -221,7 +221,7 @@ def test_run_evaluation_refined_success(db_path, db_schema):
 
 
 def test_run_evaluation_wrong_but_successful_sql(db_path, db_schema):
-    """Executing is not the same as being right (section 13.1 vs 13.2)."""
+    """Executing is not the same as being right."""
 
     def generate(question: str) -> str:
         if question == "Which pets does Alice own?":

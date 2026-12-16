@@ -1,7 +1,7 @@
 """Query explanation for QueryMind.
 
 After a query succeeds, generate a concise plain-language explanation
-of what the final SQL does (see PROJECT_CONTEXT.md section 11). The
+of what the final SQL does. The
 explanation is based on the final, executed SQL — not the preliminary
 generation.
 """
@@ -47,12 +47,12 @@ def main() -> None:
     from .executor import SQLExecutor
     from .llm_client import FakeLLMClient
 
-    sql = "SELECT count(*) FROM students"
+    sql = "SELECT count(*) FROM Track"
     result = SQLExecutor().execute(sql)
     client = FakeLLMClient(
-        responses=["The query counts the number of students in the database."]
+        responses=["The query counts the number of tracks in the catalog."]
     )
-    print(SQLExplainer(client).explain("How many students are there?", sql, result))
+    print(SQLExplainer(client).explain("How many tracks are there?", sql, result))
 
 
 if __name__ == "__main__":

@@ -2,8 +2,7 @@
 
 Generates preliminary SQL for a question by building the prompt
 (src.prompts), calling the provider-independent LLM client
-(src.llm_client) and normalizing the raw output (see PROJECT_CONTEXT.md
-section 7).
+(src.llm_client) and normalizing the raw output.
 """
 
 from __future__ import annotations
@@ -86,7 +85,7 @@ def main() -> None:
     from .retrieval import retrieve
     from .schema import extract_schema
 
-    question = "How many female students own dogs?"
+    question = "How many tracks are there?"
     schema = extract_schema(settings.database_path)
     context = retrieve(question, schema).context
     client = create_client()

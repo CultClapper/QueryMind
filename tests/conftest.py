@@ -4,6 +4,7 @@ import sqlite3
 
 import pytest
 
+from create_db import create_database
 from src.schema import extract_schema
 
 SCHEMA_SQL = """
@@ -82,3 +83,8 @@ def db_path(tmp_path):
 def db_schema(db_path):
     """The extracted DatabaseSchema for the fixture database."""
     return extract_schema(db_path)
+
+@pytest.fixture
+def regression_db_path(tmp_path):
+    """The original demo database, generated independently of app settings."""
+    return create_database(tmp_path / "sample.db")

@@ -1,21 +1,8 @@
-"""Create the QueryMind sample SQLite database.
+"""Create the students-and-pets regression fixture at a new path."""
 
-Re-runnable: any existing database file is replaced with a fresh one.
-
-The schema mirrors the one described in PROJECT_CONTEXT.md section 1:
-
-    students(student_id, name, gender, department)
-    pets(pet_id, pet_name, pet_type)
-    student_pets(student_id -> students, pet_id -> pets)
-
-The seed data is deterministic and chosen so the four example test
-questions all return meaningful, non-trivial results.
-"""
-
+import argparse
 import sqlite3
 from pathlib import Path
-
-from src.config import settings
 
 SCHEMA_SQL = """
 CREATE TABLE students (
@@ -73,24 +60,33 @@ INSERT INTO student_pets (student_id, pet_id) VALUES
 """
 
 
-def create_database(db_path: Path | str = settings.database_path) -> Path:
-    """Create (or recreate) the sample database and return its path."""
+def create_database(db_path: Path | str) -> Path:
+    """Build the regression fixture without replacing an existing file."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    if db_path.exists():
-        db_path.unlink()
-
-    conn = sqlite3.connect(db_path)
+    with db_path.open("xb"):
+        pass
     try:
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.executescript(SCHEMA_SQL)
-        conn.executescript(SEED_SQL)
-        conn.commit()
-    finally:
-        conn.close()
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.executescript(SCHEMA_SQL)
+            conn.executescript(SEED_SQL)
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        db_path.unlink()
+        raise
     return db_path
 
 
 if __name__ == "__main__":
-    created = create_database()
-    print(f"Created sample database: {created}")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", type=Path, help="new path for the regression fixture")
+    args = parser.parse_args()
+    try:
+        created = create_database(args.path)
+    except FileExistsError:
+        parser.error(f"destination already exists: {args.path}")
+    print(f"Created regression database: {created}")

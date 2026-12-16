@@ -1,8 +1,7 @@
 """Prompt construction for QueryMind.
 
 Builds the LLM prompts from templates kept in ``prompts/`` so prompt
-text stays outside business logic (see PROJECT_CONTEXT.md sections 5,
-10 and 33). Prompts are explicit, short, schema-grounded,
+text stays outside business logic. Prompts are explicit, short, schema-grounded,
 dialect-specific and output-constrained; generation, reflection,
 correction and explanation get separate prompts when reliability
 matters.
@@ -136,7 +135,7 @@ def main() -> None:
     from .retrieval import retrieve
     from .schema import extract_schema
 
-    question = "How many female students own dogs?"
+    question = "How many tracks are there?"
     schema = extract_schema(settings.database_path)
     context = retrieve(question, schema).context
     print(build_generation_prompt(question, context))

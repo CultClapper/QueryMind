@@ -1,9 +1,8 @@
 """Provider-independent LLM client.
 
-All LLM API calls go through this module (see PROJECT_CONTEXT.md
-sections 6-7). The default client talks to any OpenAI-compatible
-``/chat/completions`` endpoint (OpenAI, Azure, Ollama, ...); a
-deterministic fake client is provided for tests and key-less demos.
+The HTTP client uses a configured OpenAI-compatible
+``/chat/completions`` endpoint. The default fake client supports tests
+and keyless demos.
 """
 
 from __future__ import annotations
@@ -76,6 +75,9 @@ class OpenAICompatibleClient(LLMClient):
                 "No LLM model configured. Set LLM_MODEL in .env, or use "
                 "LLM_PROVIDER=fake for a deterministic client without a key."
             )
+
+        if not self.base_url:
+            raise LLMError("No provider endpoint configured. Set LLM_BASE_URL in .env.")
 
         url = f"{self.base_url}/chat/completions"
         body = json.dumps(

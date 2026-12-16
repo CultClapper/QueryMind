@@ -6,7 +6,6 @@ directory so the tests run independently of create_db.py.
 
 import pytest
 
-from src.config import settings
 from src.schema import extract_schema, format_schema
 
 
@@ -92,8 +91,6 @@ def test_missing_database_raises(tmp_path):
         extract_schema(tmp_path / "nope.db")
 
 
-def test_extract_real_sample_db():
-    if not settings.database_path.exists():
-        pytest.skip("database/sample.db has not been created; run python create_db.py")
-    schema = extract_schema(settings.database_path)
+def test_extract_real_sample_db(regression_db_path):
+    schema = extract_schema(regression_db_path)
     assert set(schema.tables) == {"students", "pets", "student_pets"}

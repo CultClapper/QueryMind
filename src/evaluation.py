@@ -1,11 +1,11 @@
 """Evaluation runner for QueryMind.
 
-Measures how well the pipeline answers a set of reference questions
-(see PROJECT_CONTEXT.md sections 13-14). The dataset lives in
+Measures how well the pipeline answers a set of reference questions.
+The legacy regression dataset lives in
 ``data/evaluation_questions.json`` and each entry carries the question,
 a canonical SQL answer and the expected result rows.
 
-Metrics (sections 13.1-13.5):
+Metrics:
 
 1. execution success rate  - share of questions whose SQL executes
 2. execution accuracy      - share whose results match the expected rows
@@ -13,14 +13,13 @@ Metrics (sections 13.1-13.5):
 4. refined accuracy        - share correct only after refinement
 5. average refinement attempts - mean refinement cycles per question
 
-Per section 14, correctness is judged by comparing execution RESULTS,
+Correctness is judged by comparing execution RESULTS,
 not SQL strings: different SQL queries can be logically equivalent, so
 ``results_match`` compares rows as an order-insensitive multiset.
 
 Run it with::
 
-    python -m src.evaluation            # uses the configured provider
-    LLM_PROVIDER=fake python -m src.evaluation   # deterministic, no key
+    python -m src.evaluation --questions path/to/questions.json
 """
 
 from __future__ import annotations
@@ -67,7 +66,7 @@ class QuestionOutcome(BaseModel):
 
 
 class EvaluationReport(BaseModel):
-    """Aggregate evaluation metrics over a question set (section 13)."""
+    """Aggregate evaluation metrics over a question set."""
 
     total: int
     execution_successes: int
@@ -119,7 +118,7 @@ def results_match(
     """Compare result rows as an order-insensitive multiset.
 
     Row order is ignored because SQL without ORDER BY makes no ordering
-    guarantee (section 14). ``None`` (no rows, e.g. a failed execution)
+    guarantee. ``None`` (no rows, e.g. a failed execution)
     never matches anything, not even an empty list.
     """
     if actual is None or expected is None:
@@ -246,8 +245,8 @@ def main(
     )
     parser.add_argument(
         "--questions",
-        default=str(DEFAULT_QUESTIONS_PATH),
-        help="Path to the evaluation dataset JSON (default: %(default)s)",
+        required=True,
+        help="Path to a reference dataset for the configured database",
     )
     args = parser.parse_args(argv)
 

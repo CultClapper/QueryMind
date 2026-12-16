@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 
 # Root of the project (parent of the src/ package).
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+CHINOOK_PATH = PROJECT_ROOT / "database" / "Chinook_Sqlite.sqlite"
 
 # Load .env if present; a missing file is a no-op.
 load_dotenv(PROJECT_ROOT / ".env")
@@ -58,18 +59,18 @@ def _load_settings() -> Settings:
     """Build Settings from environment variables (used by tests too)."""
     return Settings(
         database_path=Path(
-            os.getenv("DATABASE_PATH", str(PROJECT_ROOT / "database" / "sample.db"))
+            os.getenv("DATABASE_PATH", str(CHINOOK_PATH))
         ),
         max_sample_values=_env_int("MAX_SAMPLE_VALUES", 10),
         max_distinct_threshold=_env_int("MAX_DISTINCT_THRESHOLD", 20),
-        llm_provider=os.getenv("LLM_PROVIDER", "openai_compatible"),
+        llm_provider=os.getenv("LLM_PROVIDER", "fake"),
         llm_model=os.getenv("LLM_MODEL", ""),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
-        llm_base_url=os.getenv("LLM_BASE_URL", "https://api.openai.com/v1"),
+        llm_base_url=os.getenv("LLM_BASE_URL", ""),
         llm_timeout_seconds=_env_float("LLM_TIMEOUT_SECONDS", 60.0),
         max_result_rows=_env_int("MAX_RESULT_ROWS", 100),
         query_timeout_seconds=_env_float("QUERY_TIMEOUT_SECONDS", 10.0),
-        max_refinement_attempts=_env_int("MAX_REFINEMENT_ATTEMPTS", 3),
+        max_refinement_attempts=_env_int("MAX_REFINEMENT_ATTEMPTS", 2),
         enable_explanation=_env_bool("ENABLE_EXPLANATION", True),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         log_format=os.getenv("LOG_FORMAT", "json"),
