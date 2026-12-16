@@ -50,6 +50,8 @@ class Settings:
     query_timeout_seconds: float
     max_refinement_attempts: int
     enable_explanation: bool
+    log_level: str = "INFO"
+    log_format: str = "json"
 
 
 def _load_settings() -> Settings:
@@ -69,6 +71,8 @@ def _load_settings() -> Settings:
         query_timeout_seconds=_env_float("QUERY_TIMEOUT_SECONDS", 10.0),
         max_refinement_attempts=_env_int("MAX_REFINEMENT_ATTEMPTS", 3),
         enable_explanation=_env_bool("ENABLE_EXPLANATION", True),
+        log_level=os.getenv("LOG_LEVEL", "INFO"),
+        log_format=os.getenv("LOG_FORMAT", "json"),
     )
 
 

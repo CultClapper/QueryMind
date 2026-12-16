@@ -9,6 +9,7 @@ PROJECT_CONTEXT.md section 13):
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from pydantic import BaseModel
@@ -17,6 +18,13 @@ from .config import settings
 from .executor import ExecutionResult, SQLExecutor
 from .explainer import SQLExplainer
 from .llm_client import LLMClient, LLMError, create_client
+from .logging_utils import (
+    RequestLogRecord,
+    TokenUsage,
+    UsageTrackingClient,
+    log_pipeline_run,
+    new_request_id,
+)
 from .refiner import SQLRefiner
 from .retrieval import retrieve
 from .schema import DatabaseSchema, extract_schema
@@ -37,6 +45,19 @@ class QueryMindResult(BaseModel):
     error: str | None = None
 
 
+class _RunTelemetry:
+    """Telemetry collected while one pipeline run executes."""
+
+    def __init__(self) -> None:
+        self.timings: dict[str, float] = {}
+        self.retrieved_tables: list[str] = []
+        self.retrieved_columns: dict[str, list[str]] = {}
+        self.generated_sql: str | None = None
+        self.refined_sql: str | None = None
+        self.validation_result: str | None = None
+        self.refinement_reason: str | None = None
+
+
 class QueryMindPipeline:
     """Orchestrates the full Text-to-SQL pipeline for a question."""
 
@@ -49,7 +70,14 @@ class QueryMindPipeline:
         max_refinement_attempts: int | None = None,
         enable_explanation: bool | None = None,
     ) -> None:
-        self.client = client if client is not None else create_client()
+        client = client if client is not None else create_client()
+        # Wrap the client so every completion call is tracked for the
+        # structured run log (token usage, call count, LLM time).
+        self.client: LLMClient = (
+            client
+            if isinstance(client, UsageTrackingClient)
+            else UsageTrackingClient(client)
+        )
         self.schema = (
             schema if schema is not None else extract_schema(settings.database_path)
         )
@@ -67,9 +95,21 @@ class QueryMindPipeline:
         )
         self.explainer = SQLExplainer(self.client, dialect=self.dialect)
 
-    def _run(self, question: str) -> QueryMindResult:
+    def _run(
+        self, question: str, telemetry: _RunTelemetry | None = None
+    ) -> QueryMindResult:
+        if telemetry is None:
+            telemetry = _RunTelemetry()
+
         # 1. Retrieve the most relevant schema context.
+        stage = time.perf_counter()
         retrieval = retrieve(question, self.schema)
+        telemetry.timings["retrieval_ms"] = (time.perf_counter() - stage) * 1000
+        telemetry.retrieved_tables = list(retrieval.context.tables)
+        telemetry.retrieved_columns = {
+            name: [column.name for column in table.columns]
+            for name, table in retrieval.context.tables.items()
+        }
         if not retrieval.context.tables:
             return QueryMindResult(
                 question=question,
@@ -78,24 +118,31 @@ class QueryMindPipeline:
             )
 
         # 2. Generate preliminary SQL.
+        stage = time.perf_counter()
         generated = SQLGenerator(self.client, dialect=self.dialect).generate(
             question, retrieval.context
         )
+        telemetry.timings["generation_ms"] = (time.perf_counter() - stage) * 1000
         if generated.sql is None:
             return QueryMindResult(
                 question=question, success=False, error="LLM produced no usable SQL"
             )
+        telemetry.generated_sql = generated.sql
 
         # 3. Safety validation (the executor re-validates as well).
         try:
             require_safe(generated.sql)
         except UnsafeQueryError as exc:
+            telemetry.validation_result = str(exc)
             return QueryMindResult(
                 question=question, sql=generated.sql, success=False, error=str(exc)
             )
+        telemetry.validation_result = "ok"
 
         # 4. Execute; on failure, refine with bounded retries.
+        stage = time.perf_counter()
         execution = self.executor.execute(generated.sql)
+        telemetry.timings["execution_ms"] = (time.perf_counter() - stage) * 1000
         if execution.success:
             return QueryMindResult(
                 question=question,
@@ -104,9 +151,12 @@ class QueryMindPipeline:
                 columns=execution.columns,
                 rows=execution.rows,
                 attempts=1,
-                explanation=self._explain(question, generated.sql, execution),
+                explanation=self._explain(
+                    question, generated.sql, execution, telemetry
+                ),
             )
 
+        stage = time.perf_counter()
         refiner = SQLRefiner(
             self.client,
             retrieval.context,
@@ -115,6 +165,9 @@ class QueryMindPipeline:
             max_attempts=self.max_refinement_attempts,
         )
         refinement = refiner.refine(question, generated.sql, execution.error or "")
+        telemetry.timings["refinement_ms"] = (time.perf_counter() - stage) * 1000
+        telemetry.refinement_reason = refinement.reason
+        telemetry.refined_sql = refinement.sql
         if refinement.success:
             return QueryMindResult(
                 question=question,
@@ -127,6 +180,7 @@ class QueryMindPipeline:
                     question,
                     refinement.sql or "",
                     refinement.execution or execution,
+                    telemetry,
                 ),
             )
         return QueryMindResult(
@@ -138,32 +192,87 @@ class QueryMindPipeline:
         )
 
     def _explain(
-        self, question: str, sql: str, execution: ExecutionResult
+        self,
+        question: str,
+        sql: str,
+        execution: ExecutionResult,
+        telemetry: _RunTelemetry | None = None,
     ) -> str | None:
         """Explain a successful query; best-effort (None on failure)."""
         if not self.enable_explanation:
             return None
+        stage = time.perf_counter()
+        explanation: str | None
         try:
-            return self.explainer.explain(question, sql, execution)
+            explanation = self.explainer.explain(question, sql, execution)
         except LLMError:
-            return None
+            explanation = None
+        if telemetry is not None:
+            telemetry.timings["explanation_ms"] = (
+                time.perf_counter() - stage
+            ) * 1000
+        return explanation
 
     def run(self, question: str) -> QueryMindResult:
         """Run a natural-language question through the full pipeline.
+
+        Every run emits one structured log record with the
+        request id, question, retrieved schema, SQL, attempts, latency,
+        model and token usage.
 
         Returns:
             A QueryMindResult with the final SQL, query result,
             explanation and attempt count, or an error describing what
             went wrong.
         """
+        request_id = new_request_id()
+        telemetry = _RunTelemetry()
+        tracker = self.client if isinstance(self.client, UsageTrackingClient) else None
+        usage_mark = len(tracker.calls) if tracker else 0
+        start = time.perf_counter()
+        result: QueryMindResult | None = None
+        error: str | None = None
         try:
-            return self._run(question)
+            result = self._run(question, telemetry)
+            return result
         except LLMError as exc:
-            return QueryMindResult(question=question, success=False, error=str(exc))
+            error = str(exc)
+            return QueryMindResult(question=question, success=False, error=error)
+        except Exception as exc:  # log, then preserve the original failure
+            error = f"{type(exc).__name__}: {exc}"
+            raise
+        finally:
+            log_pipeline_run(
+                RequestLogRecord(
+                    request_id=request_id,
+                    question=question,
+                    retrieved_tables=telemetry.retrieved_tables,
+                    retrieved_columns=telemetry.retrieved_columns,
+                    generated_sql=telemetry.generated_sql,
+                    refined_sql=telemetry.refined_sql,
+                    validation_result=telemetry.validation_result,
+                    success=bool(result and result.success),
+                    error=result.error if result is not None else error,
+                    refinement_reason=telemetry.refinement_reason,
+                    attempts=result.attempts if result is not None else 0,
+                    latency_ms=(time.perf_counter() - start) * 1000,
+                    model=self.client.model,
+                    token_usage=(
+                        tracker.usage_since(usage_mark)
+                        if tracker
+                        else TokenUsage()
+                    ),
+                    stage_timings_ms=telemetry.timings,
+                )
+            )
 
 
 def main() -> None:
     """Run an example question through the full pipeline (fake LLM)."""
+    from .logging_utils import configure_logging
+
+    configure_logging()
+
     from .llm_client import FakeLLMClient
 
     question = "How many female students own dogs?"

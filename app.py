@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from src.config import settings
+from src.logging_utils import configure_logging
 from src.pipeline import QueryMindPipeline, QueryMindResult
 from src.schema import DatabaseSchema, extract_schema
 
@@ -45,6 +46,7 @@ def create_app(
         schema: A pre-extracted schema (mainly for tests); defaults to
             extracting from the configured database.
     """
+    configure_logging()
     app = FastAPI(title="QueryMind", version="0.1.0")
     app.state.pipeline = pipeline if pipeline is not None else QueryMindPipeline()
     app.state.schema = (

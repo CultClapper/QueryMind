@@ -165,6 +165,13 @@ A test also re-validates the dataset itself: every `expected_sql` is
 executed against `database/sample.db` and must reproduce
 `expected_result`.
 
+## Observability
+
+The API emits one structured record per pipeline run with a request ID,
+question, retrieved schema, generated and refined SQL, outcome, timing,
+model and token usage. Configure it with `LOG_LEVEL` and `LOG_FORMAT`.
+Treat logs as data-bearing output.
+
 ## Run tests
 
 ```bash
