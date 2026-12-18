@@ -30,6 +30,7 @@ class QueryRequest(BaseModel):
 
     question: str = Field(..., min_length=1, max_length=4096, description="Natural-language question")
     provider: ProviderMode | None = None
+    clarification_choice: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class HealthResponse(BaseModel):
@@ -83,7 +84,9 @@ def create_app(
     def query(request: QueryRequest) -> QueryMindResult | JSONResponse:
         """Run a natural-language question through the pipeline."""
         try:
-            result = app.state.pipeline.run(request.question, provider=request.provider)
+            result = app.state.pipeline.run(
+                request.question, provider=request.provider, clarification_choice=request.clarification_choice,
+            )
             if not result.success:
                 return result.model_copy(update={"question": None})
             # Serialize here so unexpected encoding errors get the same safe 500.

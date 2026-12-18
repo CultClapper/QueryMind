@@ -5,7 +5,9 @@ import re
 from .intent import IntentPrediction
 from .schema import DatabaseSchema
 
-_AGGREGATE = re.compile(r"\b(how many|counts?|number of|sum|total|average|mean|revenue|spend(?:ing)?|units sold)\b")
+COUNT_REQUEST = re.compile(r"\b(?:how many|counts?|number of)\b")
+AVERAGE_REQUEST = re.compile(r"\b(?:average|mean)\b")
+_AGGREGATE = re.compile(r"\b(?:sum|total|revenue|spend(?:ing)?|units sold)\b")
 _GROUP = re.compile(r"\b(?:group(?:ed)? by|breakdown|per|each|every|by)\b")
 _RANK = re.compile(r"\b(top|bottom|rank(?:ing)?|most|fewest|highest|lowest|longest|shortest|cheapest)\b")
 _COMPARE = re.compile(r"\b(compare|comparison|versus|difference|side-by-side|percentage change|more .{1,45} than)\b")
@@ -16,7 +18,7 @@ def query_guidance(question: str, prediction: IntentPrediction, schema: Database
     text = question.casefold()
     label = prediction.label if not prediction.advisory else None
     ranking = bool(_RANK.search(text)) or (label == "ranking" and bool(re.search(r"\b(order|sort|best|worst)\b", text)))
-    aggregate = bool(_AGGREGATE.search(text)) or label in {"aggregation", "grouped_analysis"}
+    aggregate = bool(COUNT_REQUEST.search(text) or AVERAGE_REQUEST.search(text) or _AGGREGATE.search(text)) or label in {"aggregation", "grouped_analysis"}
     grouped = label == "grouped_analysis" or (aggregate and bool(_GROUP.search(text)))
     compare = bool(_COMPARE.search(text)) or label == "comparison"
 

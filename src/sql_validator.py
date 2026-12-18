@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 from pydantic import BaseModel
 
@@ -28,6 +29,14 @@ class UnsafeQueryError(ValueError):
     """Raised when a statement violates the read-only query policy."""
 
 
+def sql_tokens(sql: str) -> Iterator[str]:
+    """Yield SQLite-shaped tokens without whitespace or comments."""
+    for match in _TOKENS.finditer(sql):
+        token = match[0]
+        if not token.startswith(("--", "/*")):
+            yield token
+
+
 def validate(sql: str) -> ValidationResult:
     """Check statement boundaries and the top-level verb.
 
@@ -40,10 +49,7 @@ def validate(sql: str) -> ValidationResult:
 
     tokens = []
     ended = False
-    for match in _TOKENS.finditer(sql):
-        token = match[0]
-        if token.startswith(("--", "/*")):
-            continue
+    for token in sql_tokens(sql):
         if ended:
             return ValidationResult(valid=False, reason="multiple statements are not allowed")
         if token in {"'", '"', "`", "["}:

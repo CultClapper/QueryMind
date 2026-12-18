@@ -86,3 +86,10 @@ For comparison, disable explanations and record end-to-end latency and provider-
 `data/intent_training.json` has 12 examples per class. `data/intent_holdout.json` has five separate examples per class and is loaded only for evaluation. Keep the final Text-to-SQL benchmark and the live comparison questions out of classifier training.
 
 Run `python -m pytest -q tests/test_intent.py` for held-out accuracy, advisory handling, mixed rules, and generation-call counts. For paired cloud comparisons, use the same retriever, explicit provider, and SQL reference answers, and toggle the pipeline's `enable_guidance` constructor option. Disable explanations to measure generation and execution without the explanation call.
+
+
+## Semantic correction and clarification verification
+
+Run `python -m pytest -q tests/test_semantic.py` for a flagged executable query, the no-review path, authorization of revised SQL, and a budget shared across execution and semantic failures. The API test confirms that an ambiguous request, an invalid choice, and a choice for an unambiguous question use no LLM calls.
+
+For a stateless clarification smoke test, send `{"question":"Which are the top three artists?","provider":"gemini"}`. Resubmit the same question and provider with `"clarification_choice":"units_sold"`. Compare the artist names in rank order with a fixture query that sums `InvoiceLine.Quantity` through `Track` and `Album` per artist. Record latency, actual provider calls and tokens, and the review outcome. A seeded, executable `SELECT Name FROM Track` for a track-count question can exercise live correction without depending on the model to generate an incorrect answer.

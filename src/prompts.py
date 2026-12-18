@@ -128,6 +128,8 @@ def build_correction_prompt(
     reason: str,
     dialect: str = "SQLite",
     template_path: Path | str | None = None,
+    *,
+    semantic: bool = False,
 ) -> str:
     """Build the correction prompt (return one corrected SELECT only)."""
     template = template_path or PROMPTS_DIR / CORRECTION_TEMPLATE
@@ -139,6 +141,8 @@ def build_correction_prompt(
         sql=sql,
         error=error,
         reason=reason,
+        task="Review and correct the" if semantic else "Correct the failed",
+        feedback="Semantic check" if semantic else "Database error",
     )
 
 

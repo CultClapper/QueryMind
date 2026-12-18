@@ -7,13 +7,17 @@ for a corrected query and retries, with bounded attempts.
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from collections.abc import Callable
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from .config import settings
 from .executor import ExecutionResult, SQLExecutor
 from .llm_client import LLMClient, LLMError
 from .prompts import build_correction_prompt, build_reflection_prompt, cloud_schema_context
 from .schema import DatabaseSchema
+from .semantic import ISSUE_GUIDANCE
 from .sql_generator import normalize_sql
 from .sql_validator import UnsafeQueryError
 
@@ -27,6 +31,8 @@ class RefinementResult(BaseModel):
     reason: str | None = None
     error: str | None = None
     execution: ExecutionResult | None = None
+    corrections: list[Literal["execution", "semantic"]] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
 
 
 class SQLRefiner:
@@ -53,67 +59,64 @@ class SQLRefiner:
         )
         return self.client.complete(prompt).text.strip()
 
-    def _correct(self, question: str, sql: str, error: str, reason: str) -> str | None:
+    def _correct(self, question: str, sql: str, error: str, reason: str, *, semantic: bool = False) -> str | None:
         """Ask the LLM for a corrected query; returns None if unusable."""
         prompt = build_correction_prompt(
-            question, self.schema_context, sql, error, reason, dialect=self.dialect
+            question, self.schema_context, sql, error, reason, dialect=self.dialect, semantic=semantic
         )
         corrected = normalize_sql(self.client.complete(prompt).text)
         return corrected or None
 
-    def refine(self, question: str, sql: str, error: str) -> RefinementResult:
-        """Refine a failed SQL statement with bounded retries.
-
-        Args:
-            question: The natural-language question.
-            sql: The SQL that failed to execute.
-            error: The database error message from execution.
-
-        Returns:
-            A RefinementResult with the corrected SQL on success, or
-            the last corrected SQL and error after the retry budget is
-            exhausted.
-        """
+    def refine(
+        self, question: str, sql: str, error: str, *,
+        issues: list[str] | None = None,
+        check: Callable[[str, ExecutionResult], list[str]] | None = None,
+    ) -> RefinementResult:
+        """Repair execution and semantic failures with the same revision budget."""
         current_sql = sql
         current_error = error
+        pending = issues or []
         last_reason: str | None = None
+        corrections: list[Literal["execution", "semantic"]] = []
         for attempt in range(1, self.max_attempts + 1):
+            semantic = bool(pending)
+            corrections.append("semantic" if semantic else "execution")
             try:
-                reason = self._reflect(question, current_sql, current_error)
+                if semantic:
+                    reason = " ".join(ISSUE_GUIDANCE[issue] for issue in pending)
+                else:
+                    reason = self._reflect(question, current_sql, current_error)
                 last_reason = reason
-                corrected = self._correct(question, current_sql, current_error, reason)
+                corrected = self._correct(question, current_sql, current_error, reason, semantic=semantic)
             except LLMError as exc:
-                return RefinementResult(attempts=attempt, error=exc.public_message)
+                return RefinementResult(
+                    attempts=attempt, error=exc.public_message, corrections=corrections, issues=pending,
+                )
             if corrected is None:
                 return RefinementResult(
-                    sql=None,
-                    success=False,
-                    attempts=attempt,
-                    reason=reason,
+                    attempts=attempt, reason=reason, corrections=corrections, issues=pending,
                     error="LLM produced no usable SQL during refinement",
                 )
+            pending = []
             try:
                 execution = self.executor.execute(corrected)
             except UnsafeQueryError:
-                # Safety violations are treated as retryable failures.
                 current_error = "SQL rejected by read-only policy"
                 continue
             current_sql = corrected
             if execution.success:
-                return RefinementResult(
-                    sql=current_sql,
-                    success=True,
-                    attempts=attempt,
-                    reason=reason,
-                    execution=execution,
-                )
-            current_error = execution.error or "unknown execution error"
+                pending = check(current_sql, execution) if check is not None else []
+                if not pending:
+                    return RefinementResult(
+                        sql=current_sql, success=True, attempts=attempt, reason=reason,
+                        execution=execution, corrections=corrections,
+                    )
+                current_error = "The query executed but failed a semantic check"
+            else:
+                current_error = execution.error or "unknown execution error"
         return RefinementResult(
-            sql=current_sql,
-            success=False,
-            attempts=self.max_attempts,
-            reason=last_reason,
-            error=current_error,
+            sql=current_sql, attempts=self.max_attempts, reason=last_reason,
+            error=current_error, corrections=corrections, issues=pending,
         )
 
 

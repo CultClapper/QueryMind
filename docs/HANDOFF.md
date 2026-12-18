@@ -60,3 +60,17 @@ With explanations disabled, Gemini returned the reference result on all three ca
 | Compare customer counts in Germany and France | 220 / 19 | 256 / 24 | 0.85 → 5.12 s |
 
 Guidance added 110 input tokens across the three cases. The small comparison showed equal accuracy and mixed latency. Final benchmark accuracy and probability calibration remain open. Batch 05 is approved.
+
+## Batch 06 verification
+
+- **230 tests passed**, up from 224. The existing test-client deprecation warning remains. `pip check` passed. Regressions cover executable wrong answers, ambiguity and stateless choices, read-only authorization of revisions, correction limits, and the no-review path.
+- Free-tier Gemini verification used `gemini-3.5-flash-lite`, with explanations disabled. Latencies include local processing and provider time.
+
+| Case | Verified outcome | Provider HTTP calls | Input/output tokens | Latency |
+| --- | --- | ---: | ---: | ---: |
+| Clean track count | 3,503, no semantic review call | 1 | 138 / 8 | 1,953 ms |
+| Ambiguous top artists | Returned sales-metric choices without SQL execution | 0 | 0 / 0 | 8 ms |
+| Resumed with units sold | Iron Maiden, U2, Metallica in order | 1 | 388 / 94 | 3,357 ms |
+| Seeded executable but wrong track query | Live review corrected it to 3,503 in one revision | 1 | 126 / 13 | 619 ms |
+
+The seeded case used a local SQL fixture for generation, so its token and HTTP-call counts reflect only the live correction. Semantic checks catch specific contradictions and cannot certify correctness. Clarification covers predefined Chinook ranking ambiguities. Batch 06 is approved.

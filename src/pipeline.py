@@ -9,9 +9,9 @@ execution and refinement into a single entry point:
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .config import settings
 from .embeddings import Embedder, MiniLMEmbedder
@@ -30,8 +30,18 @@ from .query_guidance import query_guidance
 from .refiner import SQLRefiner
 from .retrieval import RetrievalResult, RetrievalTrace, SchemaRetriever
 from .schema import DatabaseSchema, extract_schema
+from .semantic import Clarification, clarification_for, semantic_issues
 from .sql_generator import SQLGenerator
 from .sql_validator import UnsafeQueryError
+
+
+class ReviewOutcome(BaseModel):
+    """Checks and revisions performed without exposing rejected SQL or model text."""
+
+    status: Literal["passed", "corrected", "unresolved", "not_checked"]
+    checks: int = 0
+    issues: list[str] = Field(default_factory=list)
+    corrections: list[Literal["execution", "semantic"]] = Field(default_factory=list)
 
 
 class QueryMindResult(BaseModel):
@@ -50,6 +60,8 @@ class QueryMindResult(BaseModel):
     retrieval: RetrievalTrace | None = None
     intent: IntentPrediction | None = None
     guidance: list[str] = []
+    clarification: Clarification | None = None
+    review: ReviewOutcome | None = None
 
 
 class QueryMindPipeline:
@@ -125,45 +137,57 @@ class QueryMindPipeline:
         except UnsafeQueryError:
             return QueryMindResult(question=question, error="SQL rejected by read-only policy")
         timings["execution_ms"] = (time.perf_counter() - stage) * 1000
-        if execution.success:
-            return QueryMindResult(
-                question=question,
-                sql=generated.sql,
-                success=True,
-                columns=execution.columns,
-                rows=execution.rows,
-                attempts=1,
-                truncated=execution.truncated,
-                explanation=self._explain(
-                    question, generated.sql, execution, timings, client
-                ),
-            )
+        checks = 0
+        observed: dict[str, None] = {}
 
-        stage = time.perf_counter()
-        refiner = SQLRefiner(
-            client,
-            retrieval.context,
-            executor=self.executor,
-            dialect=self.dialect,
-            max_attempts=self.max_refinement_attempts,
-        )
-        refinement = refiner.refine(question, generated.sql, execution.error or "")
-        timings["refinement_ms"] = (time.perf_counter() - stage) * 1000
-        if refinement.success and refinement.execution is not None and refinement.sql is not None:
-            return QueryMindResult(
-                question=question,
-                sql=refinement.sql,
-                success=True,
-                columns=refinement.execution.columns,
-                rows=refinement.execution.rows,
-                attempts=1 + refinement.attempts,
-                truncated=refinement.execution.truncated,
-                explanation=self._explain(question, refinement.sql, refinement.execution, timings, client),
+        def check(sql: str, result: ExecutionResult) -> list[str]:
+            nonlocal checks
+            checks += 1
+            issues = semantic_issues(
+                question, sql, len(result.rows or []), result.truncated, retrieval.context,
             )
+            observed.update(dict.fromkeys(issues))
+            return issues
+
+        sql = generated.sql
+        attempts = 1
+        pending = check(sql, execution) if execution.success else []
+        corrections = []
+        if not execution.success or pending:
+            stage = time.perf_counter()
+            refinement = SQLRefiner(
+                client, retrieval.context, executor=self.executor, dialect=self.dialect,
+                max_attempts=self.max_refinement_attempts,
+            ).refine(
+                question, sql, execution.error or "The query executed but failed a semantic check",
+                issues=pending, check=check,
+            )
+            timings["refinement_ms"] = (time.perf_counter() - stage) * 1000
+            attempts += refinement.attempts
+            corrections = refinement.corrections
+            if not refinement.success or refinement.execution is None or refinement.sql is None:
+                return QueryMindResult(
+                    question=question, attempts=attempts, error=refinement.error,
+                    review=ReviewOutcome(
+                        status="unresolved" if observed else "not_checked",
+                        checks=checks, issues=list(observed), corrections=corrections,
+                    ),
+                )
+            sql, execution = refinement.sql, refinement.execution
+
         return QueryMindResult(
             question=question,
-            attempts=1 + refinement.attempts,
-            error=refinement.error,
+            sql=sql,
+            success=True,
+            columns=execution.columns,
+            rows=execution.rows,
+            attempts=attempts,
+            truncated=execution.truncated,
+            explanation=self._explain(question, sql, execution, timings, client),
+            review=ReviewOutcome(
+                status="corrected" if observed else "passed",
+                checks=checks, issues=list(observed), corrections=corrections,
+            ),
         )
 
     def _explain(
@@ -186,7 +210,10 @@ class QueryMindPipeline:
         timings["explanation_ms"] = (time.perf_counter() - stage) * 1000
         return explanation
 
-    def run(self, question: str, *, provider: ProviderMode | None = None) -> QueryMindResult:
+    def run(
+        self, question: str, *, provider: ProviderMode | None = None,
+        clarification_choice: str | None = None,
+    ) -> QueryMindResult:
         """Run a question and log only operational metrics."""
         request_id = new_request_id()
         timings: dict[str, float] = {}
@@ -198,15 +225,29 @@ class QueryMindPipeline:
         client = self.client if provider is None else UsageTrackingClient(create_client(mode=provider))
         with client.track() as usage:
             try:
-                stage = time.perf_counter()
-                retrieval = self.retriever.retrieve(question)
-                timings["retrieval_ms"] = (time.perf_counter() - stage) * 1000
-                stage = time.perf_counter()
-                prediction = self.classifier.predict(question)
-                if self.enable_guidance and retrieval.context.tables:
-                    guidance = query_guidance(question, prediction, retrieval.context)
-                timings["intent_ms"] = (time.perf_counter() - stage) * 1000
-                result = self._run(question, timings, client, retrieval, guidance)
+                clarification = clarification_for(question, self.schema)
+                option = next(
+                    (item for item in clarification.options if item.id == clarification_choice), None,
+                ) if clarification else None
+                if clarification and option is None:
+                    result = QueryMindResult(
+                        clarification=clarification,
+                        error="Choose one of the listed options" if clarification_choice is not None else None,
+                    )
+                elif clarification_choice is not None and option is None:
+                    result = QueryMindResult(error="No clarification choice applies to this question")
+                else:
+                    effective_question = f"{question} {option.label}." if option is not None else question
+                    stage = time.perf_counter()
+                    retrieval = self.retriever.retrieve(effective_question)
+                    timings["retrieval_ms"] = (time.perf_counter() - stage) * 1000
+                    stage = time.perf_counter()
+                    prediction = self.classifier.predict(effective_question)
+                    if self.enable_guidance and retrieval.context.tables:
+                        guidance = query_guidance(effective_question, prediction, retrieval.context)
+                    timings["intent_ms"] = (time.perf_counter() - stage) * 1000
+                    result = self._run(effective_question, timings, client, retrieval, guidance)
+                    result.question = question
             except LLMError as exc:
                 result = QueryMindResult(question=question, error=exc.public_message)
             finally:

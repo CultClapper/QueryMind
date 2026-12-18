@@ -1,4 +1,4 @@
-Correct the failed {dialect} query.
+{task} {dialect} query.
 
 Question:
 {question}
@@ -9,7 +9,7 @@ Schema:
 Previous SQL:
 {sql}
 
-Database error:
+{feedback}:
 {error}
 
 Reason:
