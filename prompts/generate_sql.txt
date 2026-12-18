@@ -1,13 +1,12 @@
-Generate exactly one {dialect} SELECT query that answers the question below.
+Generate exactly one read-only {dialect} SELECT query that answers the question below.
 
 Rules:
 - Use only the supplied schema.
 - Use the listed foreign-key relationships for joins.
 - Use listed values as written.
-- Do not modify the database.
 - Return the SQL query only, without Markdown or a trailing semicolon.
 
-Schema:
+{guidance}Schema:
 {schema}
 
 Question:

@@ -79,3 +79,10 @@ Unset `EMBEDDING_MODEL_DIR` to run BM25 without the model. Offline tests use det
 - **How many distinct performers occur in listening collections?** Compare the distinct artist count across `Album`, `Track`, `PlaylistTrack`, and `Playlist`. Check that the returned FK path connects `Artist` and `Playlist`.
 
 For comparison, disable explanations and record end-to-end latency and provider-reported prompt and completion tokens. Single cloud timings include network variation.
+
+
+## Intent and guidance verification
+
+`data/intent_training.json` has 12 examples per class. `data/intent_holdout.json` has five separate examples per class and is loaded only for evaluation. Keep the final Text-to-SQL benchmark and the live comparison questions out of classifier training.
+
+Run `python -m pytest -q tests/test_intent.py` for held-out accuracy, advisory handling, mixed rules, and generation-call counts. For paired cloud comparisons, use the same retriever, explicit provider, and SQL reference answers, and toggle the pipeline's `enable_guidance` constructor option. Disable explanations to measure generation and execution without the explanation call.

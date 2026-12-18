@@ -12,7 +12,13 @@ The Chinook catalog enriches extracted metadata with descriptions, synonyms, and
 
 The response's `retrieval` contains the selected schema, BM25 evidence scores, cosine scores where admitted, reciprocal rank fusion scores, selection reasons, and FK paths. Bridges have a zero fused score and an explicit reason. Scores are ranking signals. API traces omit sample values and matched values. Cloud prompts contain the compact selected context under the existing sample allowlist.
 
-Semantic similarity is thresholded and can miss relevant paraphrases or admit an unrelated table. The join search can leave selected entities disconnected when the hop or table budget is reached. Table and column identifiers still describe the active database. Keep the service local to the intended user. Intent classification, clarification, semantic review, and the browser interface are planned.
+Semantic similarity is thresholded and can miss relevant paraphrases or admit an unrelated table. The join search can leave selected entities disconnected when the hop or table budget is reached. Table and column identifiers still describe the active database. Keep the service local to the intended user. Clarification, semantic review, and the browser interface are planned.
+
+## Intent and SQL guidance
+
+A CPU scikit-learn pipeline fits unigram and bigram TF-IDF with logistic regression once per process using the balanced local training corpus. `POST /query` exposes the leading intent, its model probability, the advisory flag, and the applied guidance. Predictions with no known terms, probability below 0.45, or a lead below 0.12 over the next class are advisory. These are heuristic thresholds and the probabilities are uncalibrated.
+
+G-SQL-inspired hints can combine grouping, ranking, and comparison signals when they occur in the same question. Hints use existing schema business definitions and FK context. Independent wording can supply hints even when the classifier is uncertain. Guidance is inserted into the existing generation prompt, and every generated query goes through the existing read-only checks.
 
 ## Cloud providers
 

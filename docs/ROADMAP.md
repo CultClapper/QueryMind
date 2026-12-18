@@ -7,7 +7,8 @@
 | 02 | Complete | SQL security and reliability | SQLite authorization, sanitized errors, isolated metrics, truncation, correction limits, and regression checks |
 | 03 | Complete | Cloud AI integration | Routing, fallback, private prompt context, metrics, and free-tier smoke tests where credentials permit |
 | 04 | Complete | Hybrid retrieval | CPU semantic ranking, traceable FK paths and scores, live Chinook comparison |
-| Future | Planned | Intent, rules, clarification, and semantic review | Measured intent predictions and shared two-correction budget |
+| 05 | Complete | Intent classification and SQL guidance | Held-out evaluation, paired Gemini comparison, and offline regression |
+| Future | Planned | Clarification and semantic review | Shared two-correction budget |
 | Future | Planned | UI, history, export, benchmark | Local demo and results for 10–15 independently verified Chinook questions |
 
 Defer conversational follow-ups until the core demo meets its acceptance criteria. Confirm free-tier models, data handling, and benchmark acceptance criteria before their implementation batches.

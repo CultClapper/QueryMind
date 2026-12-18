@@ -36,7 +36,7 @@ def test_prompt_contains_strict_rules(db_schema):
     prompt = build_generation_prompt(CANONICAL, db_schema)
     assert "Use only the supplied schema" in prompt
     assert "Use the listed foreign-key relationships" in prompt
-    assert "Do not modify the database" in prompt
+    assert "read-only SQLite SELECT" in prompt
     assert "Return the SQL query only" in prompt
 
 

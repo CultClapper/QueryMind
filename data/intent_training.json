@@ -1,0 +1,37 @@
+{
+  "retrieval": [
+    "List customer names in Canada", "Show album titles for this artist", "Find songs in a playlist",
+    "Which employees work in Seattle?", "Display the invoice dates for a buyer", "Get track names and composers",
+    "Which releases have the word live in their title?", "Find the genre of a specific song",
+    "Show billing addresses for orders in France", "Look up a support representative",
+    "List the available audio formats", "Which records belong to a performer?"
+  ],
+  "aggregation": [
+    "How many customers are in Canada?", "What is the average track duration?", "Count the albums in the catalog",
+    "Calculate the sum of invoice totals", "What is the total revenue for this year?", "Find the minimum catalog price",
+    "Give me the maximum receipt amount", "What is the mean price of songs?", "How much did this buyer spend in total?",
+    "Compute the total number of units sold", "Calculate the overall average order amount", "Count distinct composers across the store"
+  ],
+  "ranking": [
+    "Show the top five artists by sales", "List the three longest songs", "Which artist has the most releases?",
+    "Rank customers by total spending", "Find the ten cheapest tracks", "Show the highest priced album items",
+    "Which city ranks first by revenue?", "List the bottom five countries by orders", "Give me the most popular playlists",
+    "Order employees from highest to lowest number of clients", "Find the top genres by units sold",
+    "Which customer placed the fewest orders?"
+  ],
+  "grouped_analysis": [
+    "Count tracks per genre", "Show average receipt value by country", "Total revenue grouped by billing city",
+    "Give a breakdown of artist counts across genres", "How many songs are in each album?",
+    "Show customer totals per support representative", "Calculate sales by year", "Group invoices by month and sum prices",
+    "List the number of track purchases for each media type", "Show mean duration by playlist",
+    "Provide a revenue summary per customer", "Count releases for every artist"
+  ],
+  "comparison": [
+    "Compare revenue in Italy versus Spain", "What is the difference in customer counts between France and Germany?",
+    "Compare average duration of rock and jazz songs", "How does the spending of client A compare with client B?",
+    "Show this year versus last year for receipts", "What is the percentage change in monthly revenue?",
+    "Which of these two albums is longer?", "Give a side-by-side comparison of sales for two genres",
+    "How much more did American buyers spend than Canadian buyers?", "Compare this quarter's revenue with the previous quarter",
+    "Show the difference in price between these tracks", "Contrast how many purchases come from two media formats"
+  ]
+}

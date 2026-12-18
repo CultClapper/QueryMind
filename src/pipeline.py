@@ -17,6 +17,7 @@ from .config import settings
 from .embeddings import Embedder, MiniLMEmbedder
 from .executor import ExecutionResult, SQLExecutor
 from .explainer import SQLExplainer
+from .intent import IntentPrediction, load_intent_classifier
 from .llm_client import LLMClient, LLMError, ProviderMode, create_client
 from .logging_utils import (
     RequestLogRecord,
@@ -25,6 +26,7 @@ from .logging_utils import (
     log_pipeline_run,
     new_request_id,
 )
+from .query_guidance import query_guidance
 from .refiner import SQLRefiner
 from .retrieval import RetrievalResult, RetrievalTrace, SchemaRetriever
 from .schema import DatabaseSchema, extract_schema
@@ -46,6 +48,8 @@ class QueryMindResult(BaseModel):
     error: str | None = None
     model_usage: TokenUsage | None = None
     retrieval: RetrievalTrace | None = None
+    intent: IntentPrediction | None = None
+    guidance: list[str] = []
 
 
 class QueryMindPipeline:
@@ -60,6 +64,7 @@ class QueryMindPipeline:
         max_refinement_attempts: int | None = None,
         enable_explanation: bool | None = None,
         embedder: Embedder | None = None,
+        enable_guidance: bool = True,
     ) -> None:
         client = client if client is not None else create_client()
         # Wrap the client so every completion call is tracked for the
@@ -80,6 +85,8 @@ class QueryMindPipeline:
                 raise ValueError("Could not initialize the configured MiniLM model") from None
         self.retriever = SchemaRetriever(self.schema, embedder)
         self.dialect = dialect
+        self.classifier = load_intent_classifier()
+        self.enable_guidance = enable_guidance
         self.max_refinement_attempts = (
             max_refinement_attempts
             if max_refinement_attempts is not None
@@ -93,7 +100,7 @@ class QueryMindPipeline:
 
     def _run(
         self, question: str, timings: dict[str, float], client: UsageTrackingClient,
-        retrieval: RetrievalResult,
+        retrieval: RetrievalResult, guidance: list[str],
     ) -> QueryMindResult:
         if not retrieval.context.tables:
             return QueryMindResult(
@@ -102,10 +109,9 @@ class QueryMindPipeline:
                 error="no relevant schema context found for the question",
             )
 
-        # 2. Generate preliminary SQL.
         stage = time.perf_counter()
         generated = SQLGenerator(client, dialect=self.dialect).generate(
-            question, retrieval.context
+            question, retrieval.context, guidance=tuple(guidance)
         )
         timings["generation_ms"] = (time.perf_counter() - stage) * 1000
         if generated.sql is None:
@@ -187,13 +193,20 @@ class QueryMindPipeline:
         start = time.perf_counter()
         result: QueryMindResult | None = None
         retrieval: RetrievalResult | None = None
+        prediction: IntentPrediction | None = None
+        guidance: list[str] = []
         client = self.client if provider is None else UsageTrackingClient(create_client(mode=provider))
         with client.track() as usage:
             try:
                 stage = time.perf_counter()
                 retrieval = self.retriever.retrieve(question)
                 timings["retrieval_ms"] = (time.perf_counter() - stage) * 1000
-                result = self._run(question, timings, client, retrieval)
+                stage = time.perf_counter()
+                prediction = self.classifier.predict(question)
+                if self.enable_guidance and retrieval.context.tables:
+                    guidance = query_guidance(question, prediction, retrieval.context)
+                timings["intent_ms"] = (time.perf_counter() - stage) * 1000
+                result = self._run(question, timings, client, retrieval, guidance)
             except LLMError as exc:
                 result = QueryMindResult(question=question, error=exc.public_message)
             finally:
@@ -211,6 +224,7 @@ class QueryMindPipeline:
                 )
         return result.model_copy(update={
             "model_usage": usage, "retrieval": retrieval.public_trace() if retrieval is not None else None,
+            "intent": prediction, "guidance": guidance,
         })
 
 

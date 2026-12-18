@@ -1,0 +1,7 @@
+{
+  "retrieval": ["Look up the email for a customer in Rome", "Display composers on the selected release", "Find receipts dated on a specific day", "List the tracks written by Miles Davis", "Which buyers live in Paris?"],
+  "aggregation": ["Calculate the average number of milliseconds in the catalog", "How many distinct billing cities occur?", "What is the sum of purchases from Brazil?", "Count all customers with a support representative", "Give the overall mean invoice value"],
+  "ranking": ["Which genre has the highest total sales?", "List the top four buyers by amount paid", "Rank the shortest tracks first", "Give the bottom three playlists by track count", "Name the employee with the most customers"],
+  "grouped_analysis": ["Give a breakdown of purchases per billing country", "Report the average unit price for each media type", "Show a count of receipts grouped by year", "Calculate catalog duration totals by artist", "Summarize units sold per genre"],
+  "comparison": ["Compare the number of invoices for 2009 and 2010", "What is the difference in average prices between pop and blues?", "Show a side-by-side comparison of buyers in Canada and Brazil", "How much more revenue came from the US than from Mexico?", "Show the percentage change in orders from one year to the next"]
+}

@@ -74,6 +74,8 @@ def build_generation_prompt(
     schema_context: DatabaseSchema,
     dialect: str = "SQLite",
     template_path: Path | str | None = None,
+    *,
+    guidance: tuple[str, ...] = (),
 ) -> str:
     """Build the SQL generation prompt for a question.
 
@@ -94,6 +96,7 @@ def build_generation_prompt(
         dialect=dialect,
         schema=format_schema(schema_context),
         question=question,
+        guidance="Guidance:\n" + "\n".join(guidance) + "\n\n" if guidance else "",
     )
 
 

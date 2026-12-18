@@ -28,7 +28,7 @@ Status on 2026-12-16. Batch 01 was approved and completed. Batch 02 was approved
 
 ## Batch 04 verification
 
-Batch 04 was approved after offline and live verification. Batch 05 awaits approval.
+Batch 04 was approved after offline and live verification.
 
 - **220 tests passed**, up from 214, with one test-client deprecation warning in the installed environment. `pip check` passed. The suite covers compound identifiers, column-to-table scores, keyword and semantic retrieval, fusion, synonyms, irrelevant questions, join-path limits, cache reuse, and API sample-value privacy.
 - Gemini answered all five live Chinook questions correctly on the confirmed free-only project, with one provider call and one SQL attempt each. The first three match Batch 03's reference questions.
@@ -44,3 +44,19 @@ Batch 04 was approved after offline and live verification. Batch 05 awaits appro
 The comparable questions used 423 prompt tokens, down from 1,196. End-to-end cloud timings are single observations and include provider and network variation. Groq was outside this batch's live checks.
 
 On the i5-10500H Linux laptop, one offline process used about 135 MiB peak RSS including the pipeline and ONNX runtime. Initialization took 231 ms, first hybrid retrieval 107 ms, and the warm median was 2.6 ms across 20 queries. MiniLM artifacts and runtime are optional for the standard BM25-only setup.
+
+## Batch 05 verification
+
+- The CPU classifier scored **23/25 (92%)** on the balanced holdout. Retrieval and aggregation each scored 4/5. Ranking, grouped analysis, and comparison each scored 5/5. It marked seven predictions advisory. Of the 18 above the confidence and margin thresholds, 17 were correct. One live ranking question was classified as retrieval with low confidence, and the wording-based rule still supplied ranking guidance.
+- On the i5-10500H laptop, fitting took about 13 ms and median prediction took 0.53 ms. Peak process RSS was about 215 MiB for the pipeline with MiniLM and scikit-learn loaded.
+- The full offline suite passed **224 tests**, up from 220, with one existing deprecation warning. `pip check` passed.
+
+With explanations disabled, Gemini returned the reference result on all three cases in each mode using one generation call and one SQL attempt per request.
+
+| Question | Unguided input/output tokens | Guided input/output tokens | Unguided → guided latency |
+| --- | ---: | ---: | ---: |
+| Average track duration per genre | 181 / 42 | 215 / 47 | 12.96 → 6.72 s |
+| Three genres with the most tracks | 278 / 58 | 318 / 63 | 6.70 → 3.28 s |
+| Compare customer counts in Germany and France | 220 / 19 | 256 / 24 | 0.85 → 5.12 s |
+
+Guidance added 110 input tokens across the three cases. The small comparison showed equal accuracy and mixed latency. Final benchmark accuracy and probability calibration remain open. Batch 05 is approved.

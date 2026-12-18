@@ -49,7 +49,7 @@ class SQLGenerator:
         self.dialect = dialect
 
     def generate(
-        self, question: str, schema_context: DatabaseSchema
+        self, question: str, schema_context: DatabaseSchema, *, guidance: tuple[str, ...] = ()
     ) -> SQLGenerationResult:
         """Generate preliminary SQL for a question.
 
@@ -64,7 +64,7 @@ class SQLGenerator:
         if self.client.provider != "fake":
             schema_context = cloud_schema_context(schema_context)
         prompt = build_generation_prompt(
-            question, schema_context, dialect=self.dialect
+            question, schema_context, dialect=self.dialect, guidance=guidance
         )
         completion = self.client.complete(prompt)
         sql = normalize_sql(completion.text)
