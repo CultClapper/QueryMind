@@ -7,6 +7,7 @@ const provider = byId("provider");
 const run = byId("run");
 const inspectQuery = byId("inspect-query");
 const entries = new Map();
+let nextEntryId = 0;
 let pending = false;
 
 function element(tag, text, className) {
@@ -39,7 +40,7 @@ for (const name of ["sidebar", "inspector"]) {
 if (matchMedia("(max-width: 650px)").matches) setPanel("sidebar", false);
 
 function addEntry(text, selectedProvider) {
-  const id = String(entries.size + 1);
+  const id = String(++nextEntryId);
   const label = text.length > 72 ? `${text.slice(0, 71)}…` : text;
   const article = element("article", undefined, "entry");
   const heading = element("h3", text);
@@ -56,7 +57,8 @@ function addEntry(text, selectedProvider) {
   const item = element("li");
   item.append(link);
   byId("query-nav").prepend(item);
-  byId("empty-nav").hidden = true;
+  item.dataset.entryId = id;
+  updateSessionNav();
 
   if (!entries.size) {
     inspectQuery.replaceChildren();
@@ -67,9 +69,30 @@ function addEntry(text, selectedProvider) {
   inspectQuery.prepend(option);
   inspectQuery.value = id;
 
-  const entry = { id, text, provider: selectedProvider, heading, output, result: null };
+  const entry = { id, text, provider: selectedProvider, heading, article, item, option, output, result: null };
   entries.set(id, entry);
   return entry;
+}
+
+function updateSessionNav() {
+  const nav = byId("query-nav");
+  nav.hidden = !nav.querySelector("li:not([hidden])");
+  byId("session-heading").hidden = nav.hidden;
+}
+
+function removeEntry(entry) {
+  entry.chart?.destroy();
+  entry.article.remove();
+  entry.item.remove();
+  entry.option.remove();
+  entries.delete(entry.id);
+  if (!entries.size) {
+    inspectQuery.append(element("option", "No queries yet"));
+    inspectQuery.disabled = true;
+    byId("empty-results").hidden = false;
+  }
+  updateSessionNav();
+  updateInspector();
 }
 
 inspectQuery.addEventListener("change", updateInspector);
@@ -147,15 +170,22 @@ function renderResult(entry, result, choice) {
   }
   if (result.explanation) output.append(element("p", result.explanation));
   renderAnalytics(entry, result);
+  if (result.columns?.length) {
+    const exportButton = element("button", result.truncated ? "Export visible rows (CSV)" : "Export CSV");
+    exportButton.type = "button";
+    exportButton.addEventListener("click", () => downloadCsv(result));
+    output.append(exportButton);
+  }
   if (rows.length) renderTable(entry, result.columns ?? [], rows);
   return result.truncated ? `${status}. Result truncated.` : status;
 }
 
 function setPending(value) {
   pending = value;
-  run.setAttribute("aria-disabled", String(value));
+  updateHistoryControls();
+  run.setAttribute("aria-disabled", String(value || historyBusy));
   for (const button of document.querySelectorAll(".choices button")) {
-    button.setAttribute("aria-disabled", String(value));
+    button.setAttribute("aria-disabled", String(value || historyBusy));
   }
 }
 
@@ -166,12 +196,14 @@ async function requestQuery(entry, choice) {
   try {
     const response = await fetch("/query", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-QueryMind-History": "save" },
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
       return { error: response.status === 422 ? "Check the question and provider, then try again." : "The query service could not complete the request. Try again." };
     }
+    entry.historyId = response.headers.get("X-QueryMind-History-Id");
+    entry.historyNotSaved = response.headers.has("X-QueryMind-History-Status");
     return await response.json();
   } catch {
     return { error: "Could not read the query response. Try again." };
@@ -179,7 +211,7 @@ async function requestQuery(entry, choice) {
 }
 
 async function submit(entry, choice) {
-  if (pending) return;
+  if (pending || historyBusy) return;
   setPending(true);
   const moveFocus = choice && entry.output.contains(document.activeElement);
   if (moveFocus) entry.heading.focus();
@@ -194,7 +226,13 @@ async function submit(entry, choice) {
   try {
     entry.result = await requestQuery(entry, choice);
     byId("announcement").textContent = renderResult(entry, entry.result, choice);
+    if (entry.historyNotSaved) {
+      const message = "This result could not be saved to history.";
+      entry.output.append(element("p", message, "status-warning"));
+      byId("announcement").textContent += ` ${message}`;
+    }
     if (inspectQuery.value === entry.id) updateInspector();
+    if (entry.historyId) await refreshHistory();
   } finally {
     entry.output.removeAttribute("aria-busy");
     setPending(false);
@@ -204,7 +242,7 @@ async function submit(entry, choice) {
 question.addEventListener("input", () => question.setCustomValidity(""));
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (pending) return;
+  if (pending || historyBusy) return;
   const text = question.value.trim();
   if (!text) {
     question.setCustomValidity("Enter a question.");

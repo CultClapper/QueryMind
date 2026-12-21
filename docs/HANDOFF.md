@@ -93,3 +93,13 @@ Batch 07A is complete. The complete inspector and charts remain scoped to 07B. P
 - Screenshots show the [metric and table](screenshots/07b/metrics-1366.png), [ranked bar chart and inspector](screenshots/07b/bar-inspector-1366.png), [date series from a controlled response](screenshots/07b/line-1920.png), and [narrow bar chart](screenshots/07b/bar-390.png).
 
 Batch 07B is approved and complete. Persistent history and CSV export remain scoped to 07C.
+
+## Batch 07C verification
+
+- Successful workbench responses persist in a separate SQLite store, with a 50-entry limit, a 2 MiB response limit, and a 16 MiB total response budget. The sidebar restores the saved table, chart, and inspector without query execution, and supports individual deletion and confirmed clear-all. Ordinary API requests, failed queries, and pending clarifications do not write history. Query execution and Chinook authorization are preserved.
+- CSV export uses the displayed result, escapes fields and protects formula-like text, and labels partial exports in both the button and filename. Spreadsheet behavior can vary when an exported file is re-saved.
+- **237 backend and 6 frontend tests passed** against the 231 + 4 baseline. The existing Starlette TestClient deprecation warning remains. `pip check` passed. The backend tests use temporary databases and cover restart persistence, retention, concurrent writes, deletion, disk failure, loopback history access, and query-database alias protection.
+- Chromium checks at 1366×768 and 390×844 verified restart restoration without a new query POST, restored result and metadata accuracy, downloaded CSV bytes, truncated export, deletion, clear confirmation and cancellation, and retention of the UI after a failed clear. Axe reported zero violations in the desktop restored view and mobile confirmation dialog.
+- Local screenshots cover the restored result and inspector, truncated export, mobile history, and clear-all confirmation. The captures are in the ignored `.cache/querymind-07c/screenshots/` directory.
+
+Batch 07C is approved and complete. History is single-user and local. Cross-browser, assistive-technology, and spreadsheet-application testing remain open.

@@ -105,3 +105,9 @@ Submit “Which are the top three artists?” and check that it asks for a sales
 Run `node tests/frontend_analytics.cjs` with Node.js 18 or newer for deterministic chart selection tests. Node is a test-only requirement. The FastAPI serving test checks the analytics, inspector, and Chart.js assets with the existing workbench files.
 
 In the browser, compare metric values and chart labels and points with the associated result table. Check a categorical result, an irregular date series, unsupported rows, and a truncated result. Submit multiple queries and confirm each chart stays with its own question. Open the inspector and switch between completed, pending, clarification, and failed queries. Compare the retrieved schema, intent, guidance, review, and provider call details with the corresponding API response. Verify keyboard disclosure controls and table focus at desktop and narrow widths.
+
+## History and CSV
+
+Run `python -m pytest -q tests/test_history.py` using the repository virtual environment. The tests write only to temporary databases. Run `node --test tests/frontend_*.cjs` for the chart and CSV tests.
+
+For browser verification, point `HISTORY_DATABASE_PATH` at a temporary file and run FastAPI on loopback with a deterministic fake provider. Submit a chartable result, restart the server, and reopen the result from the sidebar. Confirm that its chart, table, and inspector match the original response and that reopening sends no `POST /query`. Test individual deletion, cancel and confirm clear-all, unavailable history, and recovery after failed deletion. Verify the mobile sidebar and keyboard focus in the confirmation dialog. Download CSV from a complete and a truncated result and compare the downloaded bytes, headers, row count, and filename with the corresponding result.

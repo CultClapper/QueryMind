@@ -30,6 +30,8 @@ Keep density balanced with structured panes, subtle dividers, aligned data, and 
 
 Avoid gradients, glows, glass effects, pills, nested or excessive cards, decorative badges, AI sparkle icons, oversized headings, marketing copy, and unnecessary animations. Every visible control must perform an implemented action.
 
-Serve HTML, CSS, and vanilla JavaScript through FastAPI. The workbench includes query submission, provider selection, stateless clarification, result tables, automatic analytics, and a technical inspector. Batch 07C covers persistent history and CSV export.
+Serve HTML, CSS, and vanilla JavaScript through FastAPI. The workbench includes query submission, provider selection, stateless clarification, result tables, automatic analytics, and a technical inspector. Use the sidebar for saved results and show current-session queries there while they remain unsaved.
 
 Charts use the same rows as the table. Use a single accent series, subdued grid lines, descriptive labels, and a text alternative that points to the exact values in the keyboard-accessible table. Use native disclosures to keep the inspector compact. Present metric cards as a single row or responsive grid with the returned column names and values. Chart animation is disabled.
+
+Show a per-result CSV action and label exports that contain a truncated result. Provide a keyboard-accessible confirmation dialog with Cancel initially focused before clearing all saved queries. Individual deletion applies to one saved query.

@@ -86,10 +86,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .sidebar-heading, #sidebar h2 { color: var(--secondary); font-size: 14px; font-weight: 600; }
 .new-query { display: flex; gap: 8px; margin: 12px 0 24px; align-items: center; text-decoration: none; }
 .new-query span { color: var(--accent); font: 20px/1 var(--mono); }
-#empty-nav { margin-top: 8px; }
 #query-nav { list-style: none; padding: 0; }
 #query-nav a { display: block; text-decoration: none; padding: 8px 4px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-#empty-nav, #empty-results p, .workspace-heading p, #inspect-details p { color: var(--secondary); }
+#empty-results p, .workspace-heading p, #inspect-details p { color: var(--secondary); }
 
 main { flex: 1; min-width: 0; background: var(--workspace); }
 .content { max-width: 1120px; margin-inline: auto; padding: 32px; }
@@ -178,3 +177,30 @@ button[aria-disabled="true"] { opacity: .7; cursor: default; }
 #inspect-details > p { margin-bottom: 12px; }
 #inspect-details > .status-success { color: var(--success); }
 #inspect-details > .status-error { color: var(--error); }
+
+.history-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#history-status { color: var(--secondary); font-size: 14px; margin-top: 8px; }
+#history-status:empty { margin: 0; }
+#session-heading { margin-top: 24px; }
+#saved-queries { list-style: none; padding: 0; }
+.history-item { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); }
+.history-open, .history-delete, #clear-history {
+  background: transparent;
+  border-color: transparent;
+  font-size: 14px;
+}
+.history-open { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; padding: 8px 4px; }
+.history-open time { display: block; color: var(--secondary); font-size: 12px; }
+.history-delete, #clear-history { color: var(--secondary); padding: 4px; flex: none; }
+dialog {
+  width: min(calc(100% - 32px), 416px);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  padding: 24px;
+}
+dialog::backdrop { background: #0009; }
+dialog p { margin-top: 8px; }
+.dialog-actions { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; }
+.dialog-actions button[value="clear"] { color: var(--error); border-color: var(--error); }

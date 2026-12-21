@@ -9,7 +9,9 @@
   <script src="/assets/vendor/chart.umd.js" defer></script>
   <script src="/assets/analytics.js" defer></script>
   <script src="/assets/inspector.js" defer></script>
+  <script src="/assets/csv.js" defer></script>
   <script src="/assets/workbench.js" defer></script>
+  <script src="/assets/history.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#workspace">Skip to workspace</a>
@@ -25,12 +27,17 @@
     </button>
   </header>
   <div class="layout">
-    <nav id="sidebar" aria-label="Queries on this page">
+    <nav id="sidebar" aria-label="Query navigation">
       <div class="sidebar-heading">Workspace</div>
       <a class="new-query" href="#question"><span aria-hidden="true">+</span> New question</a>
-      <h2>Current session</h2>
-      <p id="empty-nav">Questions appear here after submission.</p>
-      <ol id="query-nav"></ol>
+      <div class="history-header">
+        <h2 id="history-heading" tabindex="-1">Saved queries</h2>
+        <button type="button" id="clear-history" hidden>Clear all</button>
+      </div>
+      <p id="history-status" role="status">Loading saved queries…</p>
+      <ol id="saved-queries"></ol>
+      <h2 id="session-heading" hidden>Current session</h2>
+      <ol id="query-nav" hidden></ol>
     </nav>
     <main id="workspace" tabindex="-1">
       <div class="content">
@@ -59,8 +66,8 @@
           <h2 id="results-heading">Results</h2>
           <div id="empty-results">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11M3 14h18"/></svg>
-            <h3>No queries yet</h3>
-            <p>Run a question to view its result and execution details.</p>
+            <h3>No results open</h3>
+            <p>Run a question or open a saved result from the sidebar.</p>
           </div>
           <div id="entries"></div>
         </section>
@@ -75,6 +82,16 @@
       <div id="inspect-details"><p>Execution details will appear after you run a query.</p></div>
     </aside>
   </div>
+  <dialog id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-description">
+    <form method="dialog">
+      <h2 id="clear-title">Clear all saved queries?</h2>
+      <p id="clear-description">This deletes saved questions, results, and execution details.</p>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="clear">Clear history</button>
+      </div>
+    </form>
+  </dialog>
   <div id="announcement" class="visually-hidden" role="status" aria-atomic="true"></div>
 </body>
 </html>

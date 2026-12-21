@@ -11,7 +11,7 @@
 | 06 | Complete | Adaptive semantic correction and clarification | Conditional review, stateless choices, shared two-correction budget |
 | 07A | Complete | Frontend foundation with independent queries, provider selection, stateless clarification, tables, and basic inspector | Browser checks, three viewport sizes, screenshot evidence, backend regression, and bounded live smoke |
 | 07B | Complete | Automatic analytics and technical inspector | Chart selection, result accuracy, repeated submissions, inspector states, and browser accessibility |
-| 07C | Planned | Persistent history and CSV export | Reload and export verification |
+| 07C | Complete | Persistent history and CSV export | Restart, restore, deletion, retention, CSV security, and desktop/mobile verification |
 | Future | Planned | Benchmark | Results for 10–15 independently verified Chinook questions |
 
 Defer conversational follow-ups until the core demo meets its acceptance criteria. Confirm free-tier models, data handling, and benchmark acceptance criteria before their implementation batches.

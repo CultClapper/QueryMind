@@ -1,6 +1,6 @@
 # QueryMind
 
-QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing and hybrid schema retrieval are available. The browser workbench supports independent queries, provider selection, clarification, result tables, automatic charts, and a technical inspector.
+QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing and hybrid schema retrieval are available. The browser workbench supports independent queries, provider selection, clarification, result tables, automatic charts, a technical inspector, saved query history, and CSV export.
 
 ## Linux setup
 
@@ -26,6 +26,12 @@ curl -fsS http://127.0.0.1:8000/query \
 The server also exposes `GET /health` and `GET /schema`. For local overrides, create `.env` using [.env.example](.env.example) if it does not already exist. Keep the server bound to loopback. For Groq, Gemini, automatic fallback, and free-tier setup, see [Cloud providers](docs/ARCHITECTURE.md#cloud-providers).
 
 Optional CPU semantic retrieval uses a local MiniLM model. See [model setup and verification](docs/TESTING.md#optional-cpu-semantic-retrieval). The standard setup uses BM25 without model downloads.
+
+## Saved history and CSV
+
+Successful workbench queries are saved locally in `database/query-history.sqlite`. Override the location with `HISTORY_DATABASE_PATH` using a writable parent directory and a file separate from the query database. Use a loopback address to open saved queries. The sidebar restores results without another model call and supports individual deletion and confirmed clear-all.
+
+Export CSV from a successful result. Truncated exports include only the visible rows and use a filename ending in `-truncated.csv`. Export encodes formula-like text for safer spreadsheet import. See the [CSV format and limits](docs/ARCHITECTURE.md#local-history-and-csv).
 
 ## Project reference
 

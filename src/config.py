@@ -58,6 +58,7 @@ class Settings:
     gemini_api_key: str = field(default="", repr=False)
     gemini_model: str = "gemini-3.5-flash-lite"
     embedding_model_dir: Path | None = None
+    history_database_path: Path = PROJECT_ROOT / "database" / "query-history.sqlite"
 
 
 def _load_settings() -> Settings:
@@ -66,6 +67,7 @@ def _load_settings() -> Settings:
         database_path=Path(
             os.getenv("DATABASE_PATH", str(CHINOOK_PATH))
         ),
+        history_database_path=Path(os.getenv("HISTORY_DATABASE_PATH", str(Settings.history_database_path))),
         max_sample_values=_env_int("MAX_SAMPLE_VALUES", 10),
         max_distinct_threshold=_env_int("MAX_DISTINCT_THRESHOLD", 20),
         llm_provider=os.getenv("LLM_PROVIDER", "fake"),
