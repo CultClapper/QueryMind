@@ -6,13 +6,17 @@ FastAPI builds one `QueryMindPipeline` and uses its extracted schema for `GET /s
 
 The `querymind` logger records the request ID, outcome, attempts, truncation, timings, and request-scoped model usage. It omits question text, schema values, SQL, provider bodies, and raw exceptions. Provider errors use fixed messages and HTTP status codes. The client does not follow redirects. Configure logging with `LOG_LEVEL` and `LOG_FORMAT`.
 
+## Browser workbench
+
+FastAPI serves the HTML entry point on `GET /` and local assets on `/assets`. A standalone vanilla JavaScript client posts to the existing query endpoint. Omitting the provider field uses the server default. Clarification retains the original question and provider with the corresponding entry and resends them with the selected option ID. The browser owns only the page session, so reloading clears the visible queries. Submission is gated while the request is pending. API strings are inserted as text, and HTTP error responses display fixed messages. The inspector displays the selected question's reported execution details.
+
 ## Known limitations
 
 The Chinook catalog enriches extracted metadata with descriptions, synonyms, and business definitions. Compound identifiers are split for ranking, and distinctive column matches support their parent table. The retriever selects at most four seed tables and eight tables total, with at most five foreign-key hops per path. It keeps key columns at both ends of included relationships. Schema embeddings are built lazily and cached in memory per pipeline. Question embeddings are processed locally and discarded after retrieval.
 
 The response's `retrieval` contains the selected schema, BM25 evidence scores, cosine scores where admitted, reciprocal rank fusion scores, selection reasons, and FK paths. Bridges have a zero fused score and an explicit reason. Scores are ranking signals. API traces omit sample values and matched values. Cloud prompts contain the compact selected context under the existing sample allowlist.
 
-Semantic similarity is thresholded and can miss relevant paraphrases or admit an unrelated table. The join search can leave selected entities disconnected when the hop or table budget is reached. Table and column identifiers still describe the active database. Keep the service local to the intended user. The browser interface is planned.
+Semantic similarity is thresholded and can miss relevant paraphrases or admit an unrelated table. The join search can leave selected entities disconnected when the hop or table budget is reached. Table and column identifiers still describe the active database. Keep the service local to the intended user.
 
 ## Intent and SQL guidance
 

@@ -19,6 +19,19 @@ def _client(db_schema, db_path, responses=None):
     return TestClient(create_app(pipeline=pipeline, schema=db_schema))
 
 
+def test_workbench_serves_local_assets(db_schema, db_path):
+    client = _client(db_schema, db_path)
+    page = client.get("/")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    for name in ("workbench.css", "workbench.js"):
+        url = f"/assets/{name}"
+        assert url in page.text
+        assert client.get(url).status_code == 200
+    for name in ("plex-sans.woff2", "plex-sans-semibold.woff2", "plex-mono.woff2"):
+        assert client.get(f"/assets/{name}").content.startswith(b"wOF2")
+
+
 def test_health(db_schema, db_path):
     response = _client(db_schema, db_path).get("/health")
     assert response.status_code == 200

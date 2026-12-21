@@ -9,6 +9,9 @@
 | 04 | Complete | Hybrid retrieval | CPU semantic ranking, traceable FK paths and scores, live Chinook comparison |
 | 05 | Complete | Intent classification and SQL guidance | Held-out evaluation, paired Gemini comparison, and offline regression |
 | 06 | Complete | Adaptive semantic correction and clarification | Conditional review, stateless choices, shared two-correction budget |
-| Future | Planned | UI, history, export, benchmark | Local demo and results for 10–15 independently verified Chinook questions |
+| 07A | Complete | Frontend foundation with independent queries, provider selection, stateless clarification, tables, and basic inspector | Browser checks, three viewport sizes, screenshot evidence, backend regression, and bounded live smoke |
+| 07B | Planned | Chart.js and complete technical inspector | Chart and inspector verification |
+| 07C | Planned | Persistent history and CSV export | Reload and export verification |
+| Future | Planned | Benchmark | Results for 10–15 independently verified Chinook questions |
 
 Defer conversational follow-ups until the core demo meets its acceptance criteria. Confirm free-tier models, data handling, and benchmark acceptance criteria before their implementation batches.

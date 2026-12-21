@@ -1,6 +1,6 @@
 # QueryMind
 
-QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing and hybrid schema retrieval are available. The analytics UI is planned.
+QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing and hybrid schema retrieval are available. The browser workbench supports independent queries, provider selection, clarification, and result tables.
 
 ## Linux setup
 
@@ -15,7 +15,7 @@ LLM_PROVIDER=fake python -m uvicorn app:app --host 127.0.0.1
 
 The checkout includes the pinned Chinook database. See [fixture provenance and verification](docs/TESTING.md#chinook-fixture). Fake mode returns canned output and needs no API key. Run `python -m src.pipeline` for a scripted Chinook demo that counts tracks.
 
-Open [Swagger](http://127.0.0.1:8000/docs) or send a request:
+Open the [query workbench](http://127.0.0.1:8000/) to submit questions, or use [Swagger](http://127.0.0.1:8000/docs) and the HTTP API. The fake provider uses canned SQL. Use the scripted demo or the documented live smoke query to verify the actual track count.
 
 ```bash
 curl -fsS http://127.0.0.1:8000/query \
@@ -30,6 +30,7 @@ Optional CPU semantic retrieval uses a local MiniLM model. See [model setup and 
 ## Project reference
 
 - [Requirements and IEEE research reference](docs/REQUIREMENTS.md)
+- [Interface design](docs/DESIGN.md)
 - [Current architecture and observability](docs/ARCHITECTURE.md)
 - [Development roadmap](docs/ROADMAP.md)
 - [Testing and legacy regression setup](docs/TESTING.md)

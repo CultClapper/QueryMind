@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>QueryMind · Query workspace</title>
+  <link rel="stylesheet" href="/assets/workbench.css">
+  <script src="/assets/workbench.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="topbar">
+    <button type="button" class="icon-button" id="toggle-sidebar" aria-label="Query navigation" aria-expanded="true" aria-controls="sidebar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
+    </button>
+    <div class="brand">Query<span>Mind</span></div>
+    <span class="top-label">SQL workbench</span>
+    <button type="button" class="inspector-toggle" id="toggle-inspector" aria-expanded="false" aria-controls="inspector">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/></svg>
+      Inspector
+    </button>
+  </header>
+  <div class="layout">
+    <nav id="sidebar" aria-label="Queries on this page">
+      <div class="sidebar-heading">Workspace</div>
+      <a class="new-query" href="#question"><span aria-hidden="true">+</span> New question</a>
+      <h2>Current session</h2>
+      <p id="empty-nav">Questions appear here after submission.</p>
+      <ol id="query-nav"></ol>
+    </nav>
+    <main id="workspace" tabindex="-1">
+      <div class="content">
+        <header class="workspace-heading">
+          <h1>Query workspace</h1>
+          <p>Ask a data question in plain language. Each question runs independently.</p>
+        </header>
+        <form id="query-form">
+          <label for="question">Question</label>
+          <textarea id="question" name="question" required maxlength="4096" rows="3" placeholder="How many tracks are there?"></textarea>
+          <div class="form-bar">
+            <div class="provider-field">
+              <label for="provider">Provider</label>
+              <select id="provider" name="provider">
+                <option value="">Server default</option>
+                <option value="auto">Auto</option>
+                <option value="groq">Groq</option>
+                <option value="gemini">Gemini</option>
+                <option value="fake">Fake (offline)</option>
+              </select>
+            </div>
+            <button type="submit" id="run">Run query <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+        <section class="results" aria-labelledby="results-heading">
+          <h2 id="results-heading">Results</h2>
+          <div id="empty-results">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11M3 14h18"/></svg>
+            <h3>No queries yet</h3>
+            <p>Run a question to view its result and execution details.</p>
+          </div>
+          <div id="entries"></div>
+        </section>
+      </div>
+    </main>
+    <aside id="inspector" aria-labelledby="inspector-heading" hidden>
+      <h2 id="inspector-heading" tabindex="-1">Technical inspector</h2>
+      <label for="inspect-query">Question</label>
+      <select id="inspect-query" disabled>
+        <option value="">No queries yet</option>
+      </select>
+      <div id="inspect-details"><p>Execution details will appear after you run a query.</p></div>
+    </aside>
+  </div>
+  <div id="announcement" class="visually-hidden" role="status" aria-atomic="true"></div>
+</body>
+</html>

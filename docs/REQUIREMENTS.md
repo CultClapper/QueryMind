@@ -7,6 +7,8 @@
 - Present SQL explanations, retrieved schema and relevance scores, result tables, and automatic charts in a dark chat-and-analytics interface. Persist history locally and support CSV export.
 - Evaluate against 10–15 manually verified Chinook questions. Add conversational follow-ups only if the essential features are complete.
 
+The approved dark workbench layout, visual tokens, and interaction requirements are in [DESIGN.md](DESIGN.md).
+
 ## Research reference
 
 The primary base paper is [G-SQL: A Schema-Aware and Rule-Guided Approach for Robust Natural Language to SQL Translation](https://ieeexplore.ieee.org/abstract/document/11153939). Formal research references must be IEEE publications. Upstream source and setup links record software provenance.

@@ -93,3 +93,9 @@ Run `python -m pytest -q tests/test_intent.py` for held-out accuracy, advisory h
 Run `python -m pytest -q tests/test_semantic.py` for a flagged executable query, the no-review path, authorization of revised SQL, and a budget shared across execution and semantic failures. The API test confirms that an ambiguous request, an invalid choice, and a choice for an unambiguous question use no LLM calls.
 
 For a stateless clarification smoke test, send `{"question":"Which are the top three artists?","provider":"gemini"}`. Resubmit the same question and provider with `"clarification_choice":"units_sold"`. Compare the artist names in rank order with a fixture query that sums `InvoiceLine.Quantity` through `Track` and `Album` per artist. Record latency, actual provider calls and tokens, and the review outcome. A seeded, executable `SELECT Name FROM Track` for a track-count question can exercise live correction without depending on the model to generate an incorrect answer.
+
+## Browser workbench
+
+Start FastAPI with the fake provider and open `http://127.0.0.1:8000/`. Check the initial workspace, keyboard focus and navigation, both pane toggles, and provider selection. Submit an independent question and verify the result is under its own heading and that reported provider and retrieval details match the response. Fake mode uses canned SQL. Use a deterministic fake fixture with a small row cap to verify empty results, truncation, and literal rendering of markup. Exercise an HTTP failure and check that the page shows a fixed message.
+
+Submit “Which are the top three artists?” and check that it asks for a sales measure. Verify that selecting a choice sends the original question and provider selection with the option ID, even if the composer provider has since changed. During a request, repeated submission should produce only one POST. Check 1366×768, 1920×1080, and a narrow viewport, including keyboard access to horizontally scrolling tables and panels.

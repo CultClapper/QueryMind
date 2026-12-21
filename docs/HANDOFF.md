@@ -74,3 +74,13 @@ Guidance added 110 input tokens across the three cases. The small comparison sho
 | Seeded executable but wrong track query | Live review corrected it to 3,503 in one revision | 1 | 126 / 13 | 619 ms |
 
 The seeded case used a local SQL fixture for generation, so its token and HTTP-call counts reflect only the live correction. Semantic checks catch specific contradictions and cannot certify correctness. Clarification covers predefined Chinook ranking ambiguities. Batch 06 is approved.
+
+## Batch 07A verification
+
+- FastAPI now serves the workbench and local IBM Plex fonts. The existing API contracts and pipeline are preserved. No files were removed.
+- The fake-provider regression suite passed **231 tests**, including the 230-test baseline and one new workbench serving test. The existing Starlette TestClient deprecation warning remains. The scripted pipeline returned 3,503 tracks, and `pip check` passed.
+- Chromium browser checks passed at 1366×768, 1920×1080, and 390×844. Checks covered keyboard focus, pane toggling, submission, explicit fake provider selection, stateless clarification, result and empty tables, five-row truncation, query failures, sanitized HTTP errors, and literal markup rendering. Axe reported zero violations in the inspected states. Browser verification used a temporary runner and deterministic fake fixture. Cross-browser and assistive-technology testing remain open.
+- The bounded live Gemini request returned 3,503 tracks in 5.20 s with keyword retrieval, one SQL attempt, one HTTP call, and no fallback. The reported model was `gemini-3.5-flash-lite` and usage was 138 input and 5 output tokens.
+- Screenshots captured with the offline fixture show the [initial workspace at 1920×1080](screenshots/07a/initial-1920.png), [successful result and inspector at 1366×768](screenshots/07a/success-1366.png), and [clarification at 390×844](screenshots/07a/clarification-390.png).
+
+Batch 07A is complete. The complete inspector and charts remain scoped to 07B. Persistent history and CSV export remain scoped to 07C.

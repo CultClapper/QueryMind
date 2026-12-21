@@ -5,6 +5,7 @@ Run with::
     uvicorn app:app --reload
 
 Endpoints:
+- GET  /        -> browser query workbench
 - GET  /health  -> service status
 - GET  /schema  -> the extracted semantic schema
 - POST /query   -> run a natural-language question through the pipeline
@@ -13,10 +14,12 @@ Endpoints:
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.llm_client import ProviderMode
@@ -67,6 +70,13 @@ def create_app(
             status_code=422,
             content={"detail": "Provide a question between 1 and 4096 characters and a supported provider when specified."},
         )
+
+    frontend = Path(__file__).resolve().parent / "frontend"
+    app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    def workbench() -> FileResponse:
+        return FileResponse(frontend / "index.html")
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
