@@ -99,3 +99,9 @@ For a stateless clarification smoke test, send `{"question":"Which are the top t
 Start FastAPI with the fake provider and open `http://127.0.0.1:8000/`. Check the initial workspace, keyboard focus and navigation, both pane toggles, and provider selection. Submit an independent question and verify the result is under its own heading and that reported provider and retrieval details match the response. Fake mode uses canned SQL. Use a deterministic fake fixture with a small row cap to verify empty results, truncation, and literal rendering of markup. Exercise an HTTP failure and check that the page shows a fixed message.
 
 Submit “Which are the top three artists?” and check that it asks for a sales measure. Verify that selecting a choice sends the original question and provider selection with the option ID, even if the composer provider has since changed. During a request, repeated submission should produce only one POST. Check 1366×768, 1920×1080, and a narrow viewport, including keyboard access to horizontally scrolling tables and panels.
+
+## Analytics and inspector
+
+Run `node tests/frontend_analytics.cjs` with Node.js 18 or newer for deterministic chart selection tests. Node is a test-only requirement. The FastAPI serving test checks the analytics, inspector, and Chart.js assets with the existing workbench files.
+
+In the browser, compare metric values and chart labels and points with the associated result table. Check a categorical result, an irregular date series, unsupported rows, and a truncated result. Submit multiple queries and confirm each chart stays with its own question. Open the inspector and switch between completed, pending, clarification, and failed queries. Compare the retrieved schema, intent, guidance, review, and provider call details with the corresponding API response. Verify keyboard disclosure controls and table focus at desktop and narrow widths.

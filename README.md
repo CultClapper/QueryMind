@@ -1,6 +1,6 @@
 # QueryMind
 
-QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing and hybrid schema retrieval are available. The browser workbench supports independent queries, provider selection, clarification, and result tables.
+QueryMind is a local academic Text-to-SQL prototype. The current FastAPI backend retrieves Chinook SQLite schema context, generates SQL through a configurable client, executes validated queries read-only, and can explain the final SQL. Provider routing and hybrid schema retrieval are available. The browser workbench supports independent queries, provider selection, clarification, result tables, automatic charts, and a technical inspector.
 
 ## Linux setup
 

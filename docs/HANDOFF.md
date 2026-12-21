@@ -84,3 +84,12 @@ The seeded case used a local SQL fixture for generation, so its token and HTTP-c
 - Screenshots captured with the offline fixture show the [initial workspace at 1920×1080](screenshots/07a/initial-1920.png), [successful result and inspector at 1366×768](screenshots/07a/success-1366.png), and [clarification at 390×844](screenshots/07a/clarification-390.png).
 
 Batch 07A is complete. The complete inspector and charts remain scoped to 07B. Persistent history and CSV export remain scoped to 07C.
+
+## Batch 07B verification
+
+- Automatic metric cards and charts use the existing successful response rows. The technical inspector shows the available SQL, retrieval, intent, guidance, correction, and provider metadata. The backend and API contracts required no changes or additional model calls. No files were removed.
+- All **231 regression tests passed** with the existing Starlette TestClient deprecation warning. The serving test now covers the new scripts and local Chart.js bundle. All **4 frontend selection tests passed**.
+- Chromium and axe checks passed at 1366×768, 1920×1080, and 390×844. The run verified actual Chinook count and artist-ranking values with deterministic fake SQL, irregular date spacing with a controlled response, unsupported and truncated result handling, independent repeated charts, pending and clarification inspector states, failed review and provider fallback metadata, and keyboard access. Browser testing used a temporary runner. Cross-browser and assistive-technology testing remain open.
+- Screenshots show the [metric and table](screenshots/07b/metrics-1366.png), [ranked bar chart and inspector](screenshots/07b/bar-inspector-1366.png), [date series from a controlled response](screenshots/07b/line-1920.png), and [narrow bar chart](screenshots/07b/bar-390.png).
+
+Batch 07B is approved and complete. Persistent history and CSV export remain scoped to 07C.

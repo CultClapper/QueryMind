@@ -10,7 +10,7 @@
 | 05 | Complete | Intent classification and SQL guidance | Held-out evaluation, paired Gemini comparison, and offline regression |
 | 06 | Complete | Adaptive semantic correction and clarification | Conditional review, stateless choices, shared two-correction budget |
 | 07A | Complete | Frontend foundation with independent queries, provider selection, stateless clarification, tables, and basic inspector | Browser checks, three viewport sizes, screenshot evidence, backend regression, and bounded live smoke |
-| 07B | Planned | Chart.js and complete technical inspector | Chart and inspector verification |
+| 07B | Complete | Automatic analytics and technical inspector | Chart selection, result accuracy, repeated submissions, inspector states, and browser accessibility |
 | 07C | Planned | Persistent history and CSV export | Reload and export verification |
 | Future | Planned | Benchmark | Results for 10–15 independently verified Chinook questions |
 

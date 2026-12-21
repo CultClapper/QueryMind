@@ -24,7 +24,7 @@ def test_workbench_serves_local_assets(db_schema, db_path):
     page = client.get("/")
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
-    for name in ("workbench.css", "workbench.js"):
+    for name in ("workbench.css", "workbench.js", "analytics.js", "inspector.js", "vendor/chart.umd.js"):
         url = f"/assets/{name}"
         assert url in page.text
         assert client.get(url).status_code == 200

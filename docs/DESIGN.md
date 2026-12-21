@@ -30,4 +30,6 @@ Keep density balanced with structured panes, subtle dividers, aligned data, and 
 
 Avoid gradients, glows, glass effects, pills, nested or excessive cards, decorative badges, AI sparkle icons, oversized headings, marketing copy, and unnecessary animations. Every visible control must perform an implemented action.
 
-Serve HTML, CSS, and vanilla JavaScript through FastAPI. Batch 07A includes query submission, provider selection, stateless clarification, result tables, and a basic inspector. Batch 07B adds Chart.js and the complete inspector. Batch 07C adds persistent history and CSV export.
+Serve HTML, CSS, and vanilla JavaScript through FastAPI. The workbench includes query submission, provider selection, stateless clarification, result tables, automatic analytics, and a technical inspector. Batch 07C covers persistent history and CSV export.
+
+Charts use the same rows as the table. Use a single accent series, subdued grid lines, descriptive labels, and a text alternative that points to the exact values in the keyboard-accessible table. Use native disclosures to keep the inspector compact. Present metric cards as a single row or responsive grid with the returned column names and values. Chart animation is disabled.

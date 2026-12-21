@@ -122,7 +122,7 @@ table { width: 100%; border-collapse: separate; border-spacing: 0; background: v
 th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { position: sticky; top: 0; background: var(--surface); }
 td { font: 14px/1.5 var(--mono); white-space: pre-wrap; }
-td.numeric { text-align: right; }
+.numeric { text-align: right; }
 td.null { color: var(--secondary); }
 #inspector h2 { margin-bottom: 16px; }
 #inspect-query { display: block; width: 100%; margin: 8px 0 16px; }
@@ -143,3 +143,38 @@ pre { padding: 12px; background: var(--surface); border: 1px solid var(--border)
 }
 
 button[aria-disabled="true"] { opacity: .7; cursor: default; }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+  gap: 8px;
+}
+.metrics > div {
+  min-width: 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.metrics dt { color: var(--secondary); font-size: 14px; }
+.metrics dd { margin-top: 4px; font: 600 24px/1.25 var(--mono); }
+
+.result-chart {
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+.result-chart figcaption { font-weight: 600; margin-bottom: 8px; }
+.chart-plot { position: relative; height: var(--plot-height); }
+
+.inspector-group { border-top: 1px solid var(--border); }
+.inspector-group summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.inspector-group[open] > summary { color: var(--accent); }
+.inspector-group > pre { margin: 0 0 12px; }
+.inspector-group > .inspector-group { margin-inline-start: 8px; }
+.inspector-group ul { margin: 0 0 12px; padding-inline-start: 20px; }
+.inspector-group li + li { margin-top: 4px; }
+#inspect-details > p { margin-bottom: 12px; }
+#inspect-details > .status-success { color: var(--success); }
+#inspect-details > .status-error { color: var(--error); }

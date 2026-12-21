@@ -72,59 +72,20 @@ function addEntry(text, selectedProvider) {
   return entry;
 }
 
-function executionDetails(result) {
-  const calls = result.model_usage?.provider_calls ?? [];
-  const names = { auto: "Auto", groq: "Groq", gemini: "Gemini", fake: "Fake" };
-  const modes = { keyword: "Keyword (BM25)", semantic: "Semantic", hybrid: "Hybrid" };
-  return {
-    providers: [...new Set(calls.map((call) => {
-      const name = names[call.provider] ?? call.provider;
-      return call.error_code ? `${name} (failed)` : name;
-    }))].join(" → "),
-    models: [...new Set(calls.map((call) => call.model).filter(Boolean))].join(", "),
-    retrieval: modes[result.retrieval?.mode] ?? result.retrieval?.mode,
-  };
-}
-
-function updateInspector() {
-  const entry = entries.get(inspectQuery.value);
-  const target = byId("inspect-details");
-  const result = entry?.result;
-  if (!result) {
-    target.replaceChildren(element("p", entry ? "Query running…" : "Execution details will appear after you run a query."));
-    return;
-  }
-
-  const details = executionDetails(result);
-  const list = element("dl");
-  for (const [label, value] of [
-    ["Actual provider", details.providers],
-    ["Reported model", details.models],
-    ["Retrieval mode", details.retrieval],
-  ]) {
-    if (value) list.append(element("dt", label), element("dd", value));
-  }
-  target.replaceChildren();
-  if (list.childElementCount) target.append(list);
-  if (result.success && result.sql) {
-    target.append(element("h3", "Executed SQL"), element("pre", result.sql));
-  }
-  if (!target.childElementCount) target.append(element("p", "No execution details for this question."));
-}
-
 inspectQuery.addEventListener("change", updateInspector);
 
 function renderTable(entry, columns, rows) {
   const region = element("div", undefined, "table-region");
   region.setAttribute("role", "region");
-  region.setAttribute("aria-label", "Query result table");
+  region.setAttribute("aria-label", `Result table for question ${entry.id}`);
   region.tabIndex = 0;
   const table = element("table");
   table.setAttribute("aria-labelledby", entry.heading.id);
   const header = table.createTHead().insertRow();
-  for (const name of columns) {
+  for (const [index, name] of columns.entries()) {
     const cell = element("th", name);
     cell.scope = "col";
+    if (rows.every((row) => typeof row[index] === "number")) cell.className = "numeric";
     header.append(cell);
   }
   const body = table.createTBody();
@@ -185,6 +146,7 @@ function renderResult(entry, result, choice) {
     output.append(element("p", "Result truncated. Refine your question to narrow the results.", "status-warning"));
   }
   if (result.explanation) output.append(element("p", result.explanation));
+  renderAnalytics(entry, result);
   if (rows.length) renderTable(entry, result.columns ?? [], rows);
   return result.truncated ? `${status}. Result truncated.` : status;
 }
@@ -221,16 +183,18 @@ async function submit(entry, choice) {
   setPending(true);
   const moveFocus = choice && entry.output.contains(document.activeElement);
   if (moveFocus) entry.heading.focus();
+  entry.chart?.destroy();
+  entry.chart = null;
   entry.result = null;
   entry.output.setAttribute("aria-busy", "true");
   entry.output.replaceChildren(element("p", "Running query…", "status"));
   byId("announcement").textContent = "Running query.";
-  updateInspector();
+  if (inspectQuery.value === entry.id) updateInspector();
 
   try {
     entry.result = await requestQuery(entry, choice);
     byId("announcement").textContent = renderResult(entry, entry.result, choice);
-    updateInspector();
+    if (inspectQuery.value === entry.id) updateInspector();
   } finally {
     entry.output.removeAttribute("aria-busy");
     setPending(false);
