@@ -103,3 +103,14 @@ Batch 07B is approved and complete. Persistent history and CSV export remain sco
 - Local screenshots cover the restored result and inspector, truncated export, mobile history, and clear-all confirmation. The captures are in the ignored `.cache/querymind-07c/screenshots/` directory.
 
 Batch 07C is approved and complete. History is single-user and local. Cross-browser, assistive-technology, and spreadsheet-application testing remain open.
+
+## Batch 08A verification
+
+- The workbench shows the active database basename and the actual provider activity and retrieval mode reported by each result. The compact composer offers Chinook examples. History highlights the active result and closes on mobile navigation. Clarification labels are shorter, numeric displays use locale-aware formatting, and the inspector highlights and copies executed SQL. Metric-only result tables start collapsed. CSV uses the original result values.
+- The repository environment and a fresh Python 3.12 virtual environment installed from public PyPI each passed **237 backend tests** and `pip check`. All **6 frontend tests** passed. Starlette emitted a test-client deprecation warning in each environment. The scripted fake query returned 3,503 tracks, and the Chinook digest matched the pinned fixture. The backend tests covered SQL authorization, history retention and storage limits, and sanitized API responses.
+- MiniLM ran in the fresh environment with the documented optional dependencies and local model files. Hybrid retrieval selected `MediaType` for “List the available digital file types” via semantic similarity. BM25 alone did not select it.
+- Chromium 145 and Firefox 150 passed fake-provider workflows at desktop and mobile widths. Checks covered keyboard submission and focus, clarification with the original provider, highlighted SQL copy, chart tooltips, literal markup, rejected writes, saved-result restoration without a query POST, deletion and clear, and CSV bytes and truncation filenames. Axe reported zero violations in the audited desktop workspace, mobile result, and confirmation dialog.
+- One live Gemini request returned Rock, Latin, and Metal in fixture order. The result reported Hybrid, one provider call and HTTP attempt, and 187 input and 48 output tokens with `gemini-3.5-flash-lite`. Both [desktop](../.cache/querymind-08a/screenshots/gemini-hybrid-1366.png) and [mobile](../.cache/querymind-08a/screenshots/gemini-hybrid-390.png) captures restore that same saved result. The screenshots are local and ignored by Git.
+- Shared navigation replaced the duplicate restore behavior, and review found no demonstrably unused dependency. Screen-reader and spreadsheet-application testing remain open.
+
+Batch 08A is complete. Its workbench changes and verification are recorded separately from the research evaluation.

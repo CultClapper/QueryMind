@@ -53,6 +53,7 @@ function renderHistory(records) {
     return item;
   });
   savedQueries.replaceChildren(...list);
+  updateSelection();
   historyStatus.textContent = records.length ? "" : "No saved queries yet.";
   clearHistory.hidden = records.length === 0;
   updateHistoryControls();
@@ -98,7 +99,7 @@ async function restoreHistory(id) {
     entry.result = result;
     entry.item.hidden = true;
     updateSessionNav();
-    renderResult(entry, result, choice ? { label: `Clarification choice: ${choice.replaceAll("_", " ")}` } : null);
+    renderResult(entry, result, choice ? { id: choice } : null);
     showHistoryEntry(entry);
     historyStatus.textContent = "";
   } catch {
@@ -109,11 +110,7 @@ async function restoreHistory(id) {
 }
 
 function showHistoryEntry(entry) {
-  inspectQuery.value = entry.id;
-  updateInspector();
-  if (matchMedia("(max-width: 650px)").matches) setPanel("sidebar", false);
-  entry.heading.focus();
-  entry.heading.scrollIntoView({ block: "nearest" });
+  showEntry(entry);
   byId("announcement").textContent = "Saved query restored.";
 }
 

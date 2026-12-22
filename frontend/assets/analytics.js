@@ -53,22 +53,25 @@ function renderAnalytics(entry, result) {
     list.setAttribute("aria-label", "Result metrics");
     for (const [label, value] of analytics.metrics) {
       const metric = element("div");
-      metric.append(element("dt", label), element("dd", String(value)));
+      metric.append(element("dt", formatColumn(label)), element("dd", formatNumber(value)));
       list.append(metric);
     }
     entry.output.append(list);
-    return;
+    return analytics.metrics.length === result.columns.length;
   }
   if (!globalThis.Chart) return;
 
-  const { category, measure, labels, values, dates } = analytics;
+  const { labels, values, dates } = analytics;
+  const category = formatColumn(analytics.category);
+  const measure = formatColumn(analytics.measure);
+  const caption = `${measure} by ${category.toLowerCase()}`;
   const figure = element("figure", undefined, "result-chart");
-  const title = element("figcaption", `${measure} by ${category}`);
+  const title = element("figcaption", caption);
   const plot = element("div", undefined, "chart-plot");
   plot.style.setProperty("--plot-height", dates ? "248px" : `${Math.max(160, labels.length * 26 + 48)}px`);
   const canvas = element("canvas");
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", `${dates ? "Line" : "Bar"} chart of ${measure} by ${category}. Exact values in the result table below.`);
+  canvas.setAttribute("aria-label", `${dates ? "Line" : "Bar"} chart showing ${caption}. Exact values in the result table below.`);
   plot.append(canvas);
   figure.append(title, plot);
   entry.output.append(figure);
@@ -95,7 +98,10 @@ function renderAnalytics(entry, result) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          callbacks: dates ? { title: ([item]) => dateLabel(item.parsed.x) } : {},
+          callbacks: {
+            title: ([item]) => dates ? dateLabel(item.parsed.x) : item.label,
+            label: (item) => `${measure}: ${formatNumber(dates ? item.parsed.y : item.parsed.x)}`,
+          },
         },
       },
       scales: dates ? {

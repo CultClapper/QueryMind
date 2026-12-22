@@ -16,7 +16,7 @@
 <body>
   <a class="skip" href="#workspace">Skip to workspace</a>
   <header class="topbar">
-    <button type="button" class="icon-button" id="toggle-sidebar" aria-label="Query navigation" aria-expanded="true" aria-controls="sidebar">
+    <button type="button" class="icon-button" id="toggle-sidebar" aria-label="Query history" aria-expanded="true" aria-controls="sidebar">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
     </button>
     <div class="brand">Query<span>Mind</span></div>
@@ -27,7 +27,7 @@
     </button>
   </header>
   <div class="layout">
-    <nav id="sidebar" aria-label="Query navigation">
+    <nav id="sidebar" aria-label="Query history">
       <div class="sidebar-heading">Workspace</div>
       <a class="new-query" href="#question"><span aria-hidden="true">+</span> New question</a>
       <div class="history-header">
@@ -43,14 +43,14 @@
       <div class="content">
         <header class="workspace-heading">
           <h1>Query workspace</h1>
-          <p>Ask a data question in plain language. Each question runs independently.</p>
+          <p>Database <strong>{{ database_name }}</strong></p>
         </header>
         <form id="query-form">
           <label for="question">Question</label>
-          <textarea id="question" name="question" required maxlength="4096" rows="3" placeholder="How many tracks are there?"></textarea>
+          <textarea id="question" name="question" required maxlength="4096" rows="2"></textarea>
           <div class="form-bar">
             <div class="provider-field">
-              <label for="provider">Provider</label>
+              <label for="provider">Requested provider</label>
               <select id="provider" name="provider">
                 <option value="">Server default</option>
                 <option value="auto">Auto</option>
@@ -60,6 +60,12 @@
               </select>
             </div>
             <button type="submit" id="run">Run query <span aria-hidden="true">→</span></button>
+          </div>
+          <div id="examples"{{ examples_hidden }} role="group" aria-label="Example questions">
+            <span>Try</span>
+            <button type="button">How many tracks are there?</button>
+            <button type="button">Which three genres have the most tracks?</button>
+            <button type="button">List the available digital file types.</button>
           </div>
         </form>
         <section class="results" aria-labelledby="results-heading">

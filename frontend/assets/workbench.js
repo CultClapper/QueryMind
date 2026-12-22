@@ -9,6 +9,18 @@ const inspectQuery = byId("inspect-query");
 const entries = new Map();
 let nextEntryId = 0;
 let pending = false;
+const narrowLayout = matchMedia("(max-width: 650px)");
+const numbers = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 21 });
+const formatNumber = (value) => numbers.format(value);
+const clarificationLabels = new Map([
+  ["units_sold", "Units sold"], ["item_revenue", "Sales revenue"],
+  ["customer_spend", "Total spending"], ["receipt_count", "Number of receipts"],
+]);
+
+function formatColumn(name) {
+  return name.replaceAll("_", " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/\s+/g, " ").trim().replace(/^./, (letter) => letter.toUpperCase()) || name;
+}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -27,7 +39,7 @@ for (const name of ["sidebar", "inspector"]) {
   toggle.addEventListener("click", () => {
     const open = byId(name).hidden;
     setPanel(name, open);
-    if (open && name === "inspector") byId("inspector-heading").focus();
+    if (open) byId(name === "inspector" ? "inspector-heading" : "history-heading").focus();
   });
   byId(name).addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -37,7 +49,26 @@ for (const name of ["sidebar", "inspector"]) {
   });
 }
 
-if (matchMedia("(max-width: 650px)").matches) setPanel("sidebar", false);
+if (narrowLayout.matches) setPanel("sidebar", false);
+narrowLayout.addEventListener("change", ({ matches }) => {
+  const sidebarHadFocus = byId("sidebar").contains(document.activeElement);
+  setPanel("sidebar", !matches);
+  if (matches && sidebarHadFocus) byId("toggle-sidebar").focus();
+});
+
+byId("sidebar").querySelector(".new-query").addEventListener("click", (event) => {
+  event.preventDefault();
+  if (narrowLayout.matches) setPanel("sidebar", false);
+  question.focus();
+});
+
+for (const example of byId("examples").querySelectorAll("button")) {
+  example.addEventListener("click", () => {
+    question.value = example.textContent;
+    question.setCustomValidity("");
+    question.focus();
+  });
+}
 
 function addEntry(text, selectedProvider) {
   const id = String(++nextEntryId);
@@ -54,10 +85,13 @@ function addEntry(text, selectedProvider) {
 
   const link = element("a", label);
   link.href = `#${heading.id}`;
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    showEntry(entry);
+  });
   const item = element("li");
   item.append(link);
   byId("query-nav").prepend(item);
-  item.dataset.entryId = id;
   updateSessionNav();
 
   if (!entries.size) {
@@ -71,6 +105,7 @@ function addEntry(text, selectedProvider) {
 
   const entry = { id, text, provider: selectedProvider, heading, article, item, option, output, result: null };
   entries.set(id, entry);
+  updateSelection();
   return entry;
 }
 
@@ -78,6 +113,27 @@ function updateSessionNav() {
   const nav = byId("query-nav");
   nav.hidden = !nav.querySelector("li:not([hidden])");
   byId("session-heading").hidden = nav.hidden;
+}
+
+function updateSelection() {
+  const selected = entries.get(inspectQuery.value);
+  for (const entry of entries.values()) {
+    const link = entry.item.firstElementChild;
+    if (entry === selected) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+  for (const button of byId("saved-queries").querySelectorAll(".history-open")) {
+    if (button.parentElement.dataset.historyId === selected?.historyId) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  }
+}
+
+function showEntry(entry) {
+  inspectQuery.value = entry.id;
+  updateSelection();
+  updateInspector();
+  if (narrowLayout.matches) setPanel("sidebar", false);
+  entry.heading.focus();
 }
 
 function removeEntry(entry) {
@@ -92,12 +148,16 @@ function removeEntry(entry) {
     byId("empty-results").hidden = false;
   }
   updateSessionNav();
+  updateSelection();
   updateInspector();
 }
 
-inspectQuery.addEventListener("change", updateInspector);
+inspectQuery.addEventListener("change", () => {
+  updateSelection();
+  updateInspector();
+});
 
-function renderTable(entry, columns, rows) {
+function renderTable(entry, columns, rows, target) {
   const region = element("div", undefined, "table-region");
   region.setAttribute("role", "region");
   region.setAttribute("aria-label", `Result table for question ${entry.id}`);
@@ -106,7 +166,7 @@ function renderTable(entry, columns, rows) {
   table.setAttribute("aria-labelledby", entry.heading.id);
   const header = table.createTHead().insertRow();
   for (const [index, name] of columns.entries()) {
-    const cell = element("th", name);
+    const cell = element("th", formatColumn(name));
     cell.scope = "col";
     if (rows.every((row) => typeof row[index] === "number")) cell.className = "numeric";
     header.append(cell);
@@ -116,13 +176,13 @@ function renderTable(entry, columns, rows) {
     const line = body.insertRow();
     for (const value of row) {
       const cell = line.insertCell();
-      cell.textContent = value === null ? "NULL" : String(value);
+      cell.textContent = value === null ? "NULL" : typeof value === "number" ? formatNumber(value) : String(value);
       if (value === null) cell.className = "null";
       if (typeof value === "number") cell.className = "numeric";
     }
   }
   region.append(table);
-  entry.output.append(region);
+  target.append(region);
 }
 
 function renderResult(entry, result, choice) {
@@ -138,7 +198,7 @@ function renderResult(entry, result, choice) {
     choices.setAttribute("role", "group");
     choices.setAttribute("aria-labelledby", label.id);
     for (const option of options) {
-      const button = element("button", option.label);
+      const button = element("button", clarificationLabels.get(option.id) ?? option.label);
       button.type = "button";
       button.setAttribute("aria-disabled", String(pending));
       button.addEventListener("click", () => submit(entry, option));
@@ -148,10 +208,10 @@ function renderResult(entry, result, choice) {
     return prompt;
   }
 
-  if (choice) output.append(element("p", choice.label, "selected-choice"));
+  if (choice) output.append(element("p", `Ranking by ${clarificationLabels.get(choice.id)?.toLowerCase() ?? choice.label ?? choice.id}`, "selected-choice"));
   const details = executionDetails(result);
   const metadata = [
-    details.providers && `Provider: ${details.providers}`,
+    details.providers && `Actual provider: ${details.providers}`,
     details.retrieval && `Retrieval: ${details.retrieval}`,
   ].filter(Boolean);
   if (metadata.length) output.append(element("p", metadata.join(" · "), "metadata"));
@@ -163,20 +223,24 @@ function renderResult(entry, result, choice) {
   }
 
   const rows = result.rows ?? [];
-  const status = rows.length ? `${rows.length} ${rows.length === 1 ? "row" : "rows"} returned` : "No rows returned";
+  const status = rows.length ? `${formatNumber(rows.length)} ${rows.length === 1 ? "row" : "rows"} returned` : "No rows returned";
   output.append(element("p", status, "status-success"));
   if (result.truncated) {
     output.append(element("p", "Result truncated. Refine your question to narrow the results.", "status-warning"));
   }
   if (result.explanation) output.append(element("p", result.explanation));
-  renderAnalytics(entry, result);
+  const metricsCoverRow = renderAnalytics(entry, result);
   if (result.columns?.length) {
     const exportButton = element("button", result.truncated ? "Export visible rows (CSV)" : "Export CSV");
     exportButton.type = "button";
     exportButton.addEventListener("click", () => downloadCsv(result));
     output.append(exportButton);
   }
-  if (rows.length) renderTable(entry, result.columns ?? [], rows);
+  if (rows.length) {
+    const target = metricsCoverRow ? detailGroup("Result table") : output;
+    renderTable(entry, result.columns ?? [], rows, target);
+    if (metricsCoverRow) output.append(target);
+  }
   return result.truncated ? `${status}. Result truncated.` : status;
 }
 

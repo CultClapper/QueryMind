@@ -24,6 +24,8 @@ def test_workbench_serves_local_assets(db_schema, db_path):
     page = client.get("/")
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
+    assert f"<strong>{db_path.name}</strong>" in page.text
+    assert 'id="examples" hidden' in page.text
     for name in (
         "workbench.css", "workbench.js", "analytics.js", "inspector.js",
         "history.js", "csv.js", "vendor/chart.umd.js",

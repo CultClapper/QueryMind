@@ -55,7 +55,7 @@ button, select, .new-query {
   padding: 8px 12px;
 }
 button, select { cursor: pointer; }
-button:hover:not(:disabled), .new-query:hover, #query-nav a:hover { border-color: var(--accent); }
+button:hover:not(:disabled), .new-query:hover { border-color: var(--accent); }
 button:disabled, select:disabled { opacity: .7; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
@@ -92,18 +92,19 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 main { flex: 1; min-width: 0; background: var(--workspace); }
 .content { max-width: 1120px; margin-inline: auto; padding: 32px; }
-.workspace-heading { margin-bottom: 24px; }
-.workspace-heading p { margin-top: 8px; }
+.workspace-heading { margin-bottom: 16px; }
+.workspace-heading p { margin-top: 4px; overflow-wrap: anywhere; }
 #query-form { background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: 4px; }
 label { font-weight: 600; }
-textarea { display: block; width: 100%; min-height: 96px; margin-top: 8px; padding: 12px; resize: vertical; background: var(--background); border: 1px solid var(--control-border); }
-textarea::placeholder { color: var(--secondary); }
+textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; resize: vertical; background: var(--background); border: 1px solid var(--control-border); }
 .form-bar, .provider-field { display: flex; align-items: center; gap: 12px; }
-.form-bar { justify-content: space-between; margin-top: 12px; flex-wrap: wrap; }
+.form-bar { justify-content: space-between; margin-top: 8px; flex-wrap: wrap; }
+#examples { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; color: var(--secondary); }
+#examples button { min-height: 32px; padding: 4px 8px; font-size: 14px; text-align: left; }
 #run { background: var(--accent); color: var(--background); border-color: var(--accent); font-weight: 600; }
 #run span { margin-left: 8px; }
 #run:hover:not(:disabled) { background: #edb77c; }
-.results { margin-top: 32px; }
+.results { margin-top: 24px; }
 .results > h2 { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
 #empty-results { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 32px 12px; border-bottom: 1px solid var(--border); }
 #empty-results svg { color: var(--secondary); width: 24px; height: 24px; }
@@ -135,8 +136,13 @@ pre { padding: 12px; background: var(--surface); border: 1px solid var(--border)
 }
 @media (max-width: 650px) {
   .topbar, .content, #sidebar, #inspector { padding: 16px; }
+  .topbar { position: sticky; top: 0; z-index: 2; background: var(--background); }
+  .skip { z-index: 3; }
   .top-label { display: none; }
   #sidebar { flex: 1 0 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+  #saved-queries { max-height: 40dvh; overflow-y: auto; }
+  #saved-queries :focus-visible { outline-offset: -2px; }
+  #sidebar, #inspector-heading, #workspace, #question, .entry h3 { scroll-margin-top: 84px; }
   main { flex: 1 0 100%; }
   .provider-field { flex-wrap: wrap; }
 }
@@ -171,6 +177,12 @@ button[aria-disabled="true"] { opacity: .7; cursor: default; }
 .inspector-group summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
 .inspector-group[open] > summary { color: var(--accent); }
 .inspector-group > pre { margin: 0 0 12px; }
+.sql-keyword { color: var(--accent); }
+.sql-string { color: var(--success); }
+.sql-identifier { color: var(--info); }
+.sql-comment, .copy-status { color: var(--secondary); }
+.copy-status { margin: 4px 0 8px; font-size: 14px; }
+.copy-status:empty { margin: 0; }
 .inspector-group > .inspector-group { margin-inline-start: 8px; }
 .inspector-group ul { margin: 0 0 12px; padding-inline-start: 20px; }
 .inspector-group li + li { margin-top: 4px; }
@@ -190,6 +202,8 @@ button[aria-disabled="true"] { opacity: .7; cursor: default; }
   font-size: 14px;
 }
 .history-open { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; padding: 8px 4px; }
+.history-open[aria-current="true"], #query-nav a[aria-current="true"] { border-left: 2px solid var(--accent); background: var(--surface); }
+#query-nav a:hover { background: var(--surface); }
 .history-open time { display: block; color: var(--secondary); font-size: 12px; }
 .history-delete, #clear-history { color: var(--secondary); padding: 4px; flex: none; }
 dialog {

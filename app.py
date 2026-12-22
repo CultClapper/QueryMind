@@ -14,16 +14,17 @@ Endpoints:
 from __future__ import annotations
 
 import sqlite3
+from html import escape
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from src.config import settings
+from src.config import CHINOOK_PATH, settings
 from src.history import QueryHistory
 from src.llm_client import ProviderMode
 from src.logging_utils import configure_logging
@@ -102,9 +103,15 @@ def create_app(
     frontend = Path(__file__).resolve().parent / "frontend"
     app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="assets")
 
-    @app.get("/", include_in_schema=False)
-    def workbench() -> FileResponse:
-        return FileResponse(frontend / "index.html")
+    database_path = app.state.pipeline.executor.db_path
+    workbench_html = (frontend / "index.html").read_text(encoding="utf-8").replace(
+        "{{ examples_hidden }}", "" if database_path.resolve() == CHINOOK_PATH else " hidden"
+    )
+    workbench_html = workbench_html.replace("{{ database_name }}", escape(database_path.name))
+
+    @app.get("/", include_in_schema=False, response_class=HTMLResponse)
+    def workbench() -> HTMLResponse:
+        return HTMLResponse(workbench_html)
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:

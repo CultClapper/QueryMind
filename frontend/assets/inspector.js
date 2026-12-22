@@ -20,7 +20,7 @@ function definitions(pairs) {
   const list = element("dl");
   for (const [label, value] of pairs) {
     if (value !== undefined && value !== null && value !== "") {
-      list.append(element("dt", label), element("dd", String(value)));
+      list.append(element("dt", label), element("dd", typeof value === "number" ? formatNumber(value) : String(value)));
     }
   }
   return list;
@@ -112,6 +112,39 @@ function providerGroup(usage) {
   return detailGroup("Provider activity", ...content);
 }
 
+const sqlTokens = /--[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|\b(?:SELECT|DISTINCT|WITH|RECURSIVE|AS|FROM|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|ON|USING|WHERE|GROUP|BY|HAVING|ORDER|ASC|DESC|LIMIT|OFFSET|UNION|ALL|INTERSECT|EXCEPT|CASE|WHEN|THEN|ELSE|END|AND|OR|NOT|IN|BETWEEN|EXISTS|LIKE|IS|NULL|COLLATE|OVER|PARTITION)\b/gi;
+
+function sqlGroup(sql) {
+  const code = element("code");
+  let end = 0;
+  for (const { 0: token, index } of sql.matchAll(sqlTokens)) {
+    code.append(sql.slice(end, index));
+    const style = /^[/-]/.test(token) ? "comment" : token.startsWith("'") ? "string" :
+      /^["`\[]/.test(token) ? "identifier" : "keyword";
+    code.append(element("span", token, `sql-${style}`));
+    end = index + token.length;
+  }
+  code.append(sql.slice(end));
+  const pre = element("pre");
+  pre.append(code);
+  const copy = element("button", "Copy SQL");
+  copy.type = "button";
+  const status = element("p", "", "copy-status");
+  status.setAttribute("role", "status");
+  copy.addEventListener("click", async () => {
+    status.textContent = "";
+    try {
+      await navigator.clipboard.writeText(sql);
+      status.textContent = "SQL copied.";
+    } catch {
+      status.textContent = "Copy unavailable. Select the SQL to copy it.";
+    }
+  });
+  const group = detailGroup("Executed SQL", pre, copy, status);
+  group.open = true;
+  return group;
+}
+
 function updateInspector() {
   const entry = entries.get(inspectQuery.value);
   const target = byId("inspect-details");
@@ -129,9 +162,7 @@ function updateInspector() {
   const status = result.success ? "Query completed" : "Query failed";
   target.append(element("p", status, result.success ? "status-success" : "status-error"));
   if (result.success && result.sql) {
-    const sql = detailGroup("Executed SQL", element("pre", result.sql));
-    sql.open = true;
-    target.append(sql);
+    target.append(sqlGroup(result.sql));
   }
   if (result.retrieval) target.append(retrievalGroup(result.retrieval));
   if (result.intent || result.guidance?.length) target.append(intentGroup(result.intent, result.guidance));

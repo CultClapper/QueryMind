@@ -100,6 +100,10 @@ Start FastAPI with the fake provider and open `http://127.0.0.1:8000/`. Check th
 
 Submit “Which are the top three artists?” and check that it asks for a sales measure. Verify that selecting a choice sends the original question and provider selection with the option ID, even if the composer provider has since changed. During a request, repeated submission should produce only one POST. Check 1366×768, 1920×1080, and a narrow viewport, including keyboard access to horizontally scrolling tables and panels.
 
+Repeat in Chromium and Firefox. Verify the database filename, example prefilling without submission, actual provider and retrieval metadata, compact clarification options, and the default collapsed table for a complete metric row. Check that highlighted SQL can be copied verbatim. On mobile, open history, navigate with the keyboard, and verify that opening a saved result closes history, marks the selection, and focuses the result heading. Check keyboard focus and run axe on representative workspace and dialog states.
+
+For live screenshots, start the optional MiniLM setup with a temporary history database, choose an explicit free-tier provider already configured in `.env`, and disable explanations. Verify that the result reports Hybrid and compare it against the pinned fixture before capturing desktop and mobile from the same result.
+
 ## Analytics and inspector
 
 Run `node tests/frontend_analytics.cjs` with Node.js 18 or newer for deterministic chart selection tests. Node is a test-only requirement. The FastAPI serving test checks the analytics, inspector, and Chart.js assets with the existing workbench files.
