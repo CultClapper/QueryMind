@@ -1,0 +1,341 @@
+[
+  {
+    "id": "Q01",
+    "intent": "retrieval",
+    "question": "Give the title of album number 42.",
+    "tables": [
+      "Album"
+    ],
+    "expected_sql": "SELECT Title FROM Album WHERE AlbumId = 42",
+    "expected_result": [
+      [
+        "Minha História"
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q02",
+    "intent": "retrieval",
+    "question": "Return the track name and its duration in milliseconds for TrackId 1200, in that column order.",
+    "tables": [
+      "Track"
+    ],
+    "expected_sql": "SELECT Name, Milliseconds FROM Track WHERE TrackId = 1200",
+    "expected_result": [
+      [
+        "Dark Side Of The Cog",
+        377155
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q03",
+    "intent": "aggregation",
+    "question": "How many invoices have a Brazilian billing address and a total of at least 10?",
+    "tables": [
+      "Invoice"
+    ],
+    "expected_sql": "SELECT COUNT(*) FROM Invoice WHERE BillingCountry = 'Brazil' AND Total >= 10",
+    "expected_result": [
+      [
+        5
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q04",
+    "intent": "aggregation",
+    "question": "What is the average file size in bytes of tracks priced at 0.99? Return one number.",
+    "tables": [
+      "Track"
+    ],
+    "expected_sql": "SELECT AVG(Bytes) FROM Track WHERE UnitPrice = 0.99",
+    "expected_result": [
+      [
+        8347027.25106383
+      ]
+    ],
+    "ordered": true,
+    "abs_tol": 1e-06,
+    "clarification": null
+  },
+  {
+    "id": "Q05",
+    "intent": "ranking",
+    "question": "Return TrackId and duration in milliseconds for the five shortest tracks in the catalog. Sort by duration ascending, breaking ties by TrackId ascending.",
+    "tables": [
+      "Track"
+    ],
+    "expected_sql": "SELECT TrackId, Milliseconds FROM Track ORDER BY Milliseconds, TrackId LIMIT 5",
+    "expected_result": [
+      [
+        2461,
+        1071
+      ],
+      [
+        168,
+        4884
+      ],
+      [
+        170,
+        6373
+      ],
+      [
+        178,
+        6635
+      ],
+      [
+        3304,
+        7941
+      ]
+    ],
+    "ordered": true,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q06",
+    "intent": "ranking",
+    "question": "Return country and customer count for the four countries with the largest customer counts. Order by count descending, then country alphabetically to break ties.",
+    "tables": [
+      "Customer"
+    ],
+    "expected_sql": "SELECT Country, COUNT(*) FROM Customer GROUP BY Country ORDER BY COUNT(*) DESC, Country LIMIT 4",
+    "expected_result": [
+      [
+        "USA",
+        13
+      ],
+      [
+        "Canada",
+        8
+      ],
+      [
+        "Brazil",
+        5
+      ],
+      [
+        "France",
+        5
+      ]
+    ],
+    "ordered": true,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q07",
+    "intent": "grouping",
+    "question": "Return the four-digit invoice year as text and number of Canadian-billed invoices in that year, for years with a Canadian-billed invoice.",
+    "tables": [
+      "Invoice"
+    ],
+    "expected_sql": "SELECT strftime('%Y', InvoiceDate), COUNT(*) FROM Invoice WHERE BillingCountry = 'Canada' GROUP BY 1",
+    "expected_result": [
+      [
+        "2009",
+        10
+      ],
+      [
+        "2010",
+        12
+      ],
+      [
+        "2011",
+        11
+      ],
+      [
+        "2012",
+        9
+      ],
+      [
+        "2013",
+        14
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q08",
+    "intent": "grouping",
+    "question": "For media type IDs represented among tracks priced above 0.99, return each media type ID and the number of those tracks.",
+    "tables": [
+      "Track"
+    ],
+    "expected_sql": "SELECT MediaTypeId, COUNT(*) FROM Track WHERE UnitPrice > 0.99 GROUP BY MediaTypeId",
+    "expected_result": [
+      [
+        3,
+        213
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q09",
+    "intent": "join",
+    "question": "For TrackId 1000, return its album title, the album artist's name, and the genre name, in that order.",
+    "tables": [
+      "Track",
+      "Album",
+      "Artist",
+      "Genre"
+    ],
+    "expected_sql": "SELECT a.Title, r.Name, g.Name FROM Track t JOIN Album a USING(AlbumId) JOIN Artist r USING(ArtistId) JOIN Genre g USING(GenreId) WHERE t.TrackId = 1000",
+    "expected_result": [
+      [
+        "In Your Honor [Disc 2]",
+        "Foo Fighters",
+        "Rock"
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q10",
+    "intent": "join",
+    "question": "For invoice number 25, return the customer last name and their support representative's last name, in that order.",
+    "tables": [
+      "Invoice",
+      "Customer",
+      "Employee"
+    ],
+    "expected_sql": "SELECT c.LastName, e.LastName FROM Invoice i JOIN Customer c USING(CustomerId) JOIN Employee e ON e.EmployeeId = c.SupportRepId WHERE i.InvoiceId = 25",
+    "expected_result": [
+      [
+        "Martins",
+        "Park"
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q11",
+    "intent": "complex",
+    "question": "How many albums have at least one catalog track but have never sold any track on any invoice? Return the number only.",
+    "tables": [
+      "Album",
+      "Track",
+      "InvoiceLine"
+    ],
+    "expected_sql": "SELECT COUNT(*) FROM Album a WHERE EXISTS (SELECT 1 FROM Track t WHERE t.AlbumId=a.AlbumId) AND NOT EXISTS (SELECT 1 FROM Track t JOIN InvoiceLine l USING(TrackId) WHERE t.AlbumId=a.AlbumId)",
+    "expected_result": [
+      [
+        43
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q12",
+    "intent": "complex",
+    "question": "How many distinct performers have recordings in playlist ID 8? Count the artists credited on the albums containing those recordings.",
+    "tables": [
+      "PlaylistTrack",
+      "Track",
+      "Album"
+    ],
+    "expected_sql": "SELECT COUNT(DISTINCT a.ArtistId) FROM PlaylistTrack p JOIN Track t USING(TrackId) JOIN Album a USING(AlbumId) WHERE p.PlaylistId=8",
+    "expected_result": [
+      [
+        198
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q13",
+    "intent": "complex",
+    "question": "Return the employee IDs of support representatives who are tied for the most assigned customers. Include all ties.",
+    "tables": [
+      "Customer"
+    ],
+    "expected_sql": "WITH counts AS (SELECT SupportRepId, COUNT(*) AS n FROM Customer WHERE SupportRepId IS NOT NULL GROUP BY SupportRepId) SELECT SupportRepId FROM counts WHERE n = (SELECT MAX(n) FROM counts)",
+    "expected_result": [
+      [
+        3
+      ]
+    ],
+    "ordered": false,
+    "abs_tol": 0,
+    "clarification": null
+  },
+  {
+    "id": "Q14",
+    "intent": "ambiguity",
+    "question": "Which are the top two genres? Return only their names, best first; break ties by their names A to Z.",
+    "tables": [
+      "Genre",
+      "Track",
+      "InvoiceLine"
+    ],
+    "expected_sql": "SELECT g.Name FROM Genre g JOIN Track t USING(GenreId) JOIN InvoiceLine l USING(TrackId) GROUP BY g.GenreId ORDER BY SUM(l.Quantity) DESC, g.Name LIMIT 2",
+    "expected_result": [
+      [
+        "Rock"
+      ],
+      [
+        "Latin"
+      ]
+    ],
+    "ordered": true,
+    "abs_tol": 0,
+    "clarification": {
+      "select": "units_sold",
+      "options": [
+        "units_sold",
+        "item_revenue"
+      ]
+    }
+  },
+  {
+    "id": "Q15",
+    "intent": "ambiguity",
+    "question": "Who are the top three buyers? Return only CustomerId, best first, with lower IDs first in a tie.",
+    "tables": [
+      "Invoice"
+    ],
+    "expected_sql": "SELECT CustomerId FROM Invoice GROUP BY CustomerId ORDER BY ROUND(SUM(Total), 2) DESC, CustomerId LIMIT 3",
+    "expected_result": [
+      [
+        6
+      ],
+      [
+        26
+      ],
+      [
+        57
+      ]
+    ],
+    "ordered": true,
+    "abs_tol": 0,
+    "clarification": {
+      "select": "customer_spend",
+      "options": [
+        "customer_spend",
+        "receipt_count"
+      ]
+    }
+  }
+]

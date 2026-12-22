@@ -34,6 +34,8 @@ DATABASE_PATH="$fixture_dir/sample.db" LLM_PROVIDER=fake \
 
 For future Chinook evaluations, supply an explicitly matched dataset with `--questions`. Review reference results independently and define order, ties, and truncation behavior before scoring.
 
+The [Batch 08B research benchmark](EVALUATION.md) has a pinned Chinook question set, independent reference checks, a four-configuration runner, and a raw trace. Its ordered, tolerance-aware scoring and ambiguity trials are specific to Chinook.
+
 ## Cloud smoke test
 
 After confirming the provider account and selected model are free-tier eligible, put keys in the ignored `.env`. Use `ENABLE_EXPLANATION=false` for a one-completion first-pass smoke test. With Uvicorn on loopback, send the three questions below to each explicit provider. Verify the answer against the pinned fixture, check that all calls used the selected provider with fallback disabled, and record the returned model, latency, and reported input and output tokens.

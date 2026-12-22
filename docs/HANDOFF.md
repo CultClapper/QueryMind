@@ -114,3 +114,12 @@ Batch 07C is approved and complete. History is single-user and local. Cross-brow
 - Shared navigation replaced the duplicate restore behavior, and review found no demonstrably unused dependency. Screen-reader and spreadsheet-application testing remain open.
 
 Batch 08A is complete. Its workbench changes and verification are recorded separately from the research evaluation.
+
+## Batch 08B verification
+
+- Fifteen frozen Chinook questions were verified directly with reference SQL and independent Python computations. The classifier data and generation templates remain separate. The [evaluation report](EVALUATION.md) documents scoring, settings, results, and failures. The [question set](../research/chinook_questions.json) and [raw trace](../research/chinook_groq_results.jsonl) are reproducible via the research runner.
+- All 62 trials completed with Groq `openai/gpt-oss-20b` using 60 provider requests and no quota failure. Direct accuracy was 13/13 complete schema, 10/13 BM25, 10/13 hybrid, and 12/13 full. All direct queries executed. All arms covered all required tables, although two cases exposed missing columns. No live trial triggered a correction.
+- Full QueryMind clarified both ambiguous questions without a model call and answered one of two resumed trials exactly. The other returned the correct IDs plus an unrequested spending column.
+- The fake-provider smoke exercised all 62 trial paths. A simulated quota response stopped after the first request and preserved the attempted failure. The focused suite passed 80 tests with the sandbox-incompatible API test deselected. `pip check` and Chinook integrity verification passed. The research batch made no application, fixture, or dependency changes.
+
+Batch 08B is approved and complete. The benchmark evidence and methodology are included in the research batch.
