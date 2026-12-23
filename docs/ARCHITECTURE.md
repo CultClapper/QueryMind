@@ -4,7 +4,7 @@ FastAPI builds one `QueryMindPipeline` and uses its extracted schema for `GET /s
 
 `POST /query` ranks schema with BM25 over identifiers, columns, and synonyms, with local sample matches as additional evidence. When configured, CPU MiniLM adds a cosine ranking and reciprocal rank fusion combines the two rankings. Bounded shortest paths add foreign-key bridges only between selected tables. It renders a prompt for the selected provider or offline fake. The executor checks the statement shape, opens SQLite read-only, enables `query_only` and disables trusted schema. SQLite authorizes ordinary tables in the main database and an explicit set of read-only functions. It denies writes, internal metadata, views, virtual tables, attachments, and unapproved functions. SQL and value size limits complement the row cap and execution deadline. The lexical check and SQLite authorizer cover SQLite execution without adding SQLGlot. Execution errors and flagged semantic mismatches share a budget of at most two SQL corrections. Every candidate goes through the same read-only checks. Successful SQL can receive a best-effort explanation. The response includes SQL, rows, columns, explanation, attempts, outcome, and `truncated`. Failed queries expose a sanitized error without echoing the question or rejected SQL. `GET /health` reports status without the filesystem path.
 
-The `querymind` logger records the request ID, outcome, attempts, truncation, timings, and request-scoped model usage. It omits question text, schema values, SQL, provider bodies, and raw exceptions. Provider errors use fixed messages and HTTP status codes. The client does not follow redirects. Configure logging with `LOG_LEVEL` and `LOG_FORMAT`.
+The `querymind` logger records the request ID, outcome, attempts, truncation, timings, and request-scoped model usage. It omits question text, schema values, SQL, provider bodies, and raw exceptions. Provider HTTP errors are classified by the transport and surfaced as fixed messages in the query result. The client does not follow redirects. Configure logging with `LOG_LEVEL` and `LOG_FORMAT`.
 
 ## Browser workbench
 
@@ -20,7 +20,7 @@ History uses a separate writable SQLite file configured by `HISTORY_DATABASE_PAT
 
 CSV is generated in the browser from the associated response columns and rows. It uses UTF-8 with BOM, comma separators, CRLF records, double-quoted fields, doubled embedded quotes, and empty fields for SQL NULL. Formula-like strings in cells and headers receive a leading apostrophe while numeric values preserve their signs. Spreadsheet import behavior varies, especially after re-saving a file. The download button and filename disclose truncation without inserting metadata rows into the CSV. [OWASP CSV injection guidance](https://owasp.org/www-community/attacks/CSV_Injection)
 
-## Known limitations
+## Retrieval context and limits
 
 The Chinook catalog enriches extracted metadata with descriptions, synonyms, and business definitions. Compound identifiers are split for ranking, and distinctive column matches support their parent table. The retriever selects at most four seed tables and eight tables total, with at most five foreign-key hops per path. It keeps key columns at both ends of included relationships. Schema embeddings are built lazily and cached in memory per pipeline. Question embeddings are processed locally and discarded after retrieval.
 
@@ -32,7 +32,7 @@ Semantic similarity is thresholded and can miss relevant paraphrases or admit an
 
 A CPU scikit-learn pipeline fits unigram and bigram TF-IDF with logistic regression once per process using the balanced local training corpus. `POST /query` exposes the leading intent, its model probability, the advisory flag, and the applied guidance. Predictions with no known terms, probability below 0.45, or a lead below 0.12 over the next class are advisory. These are heuristic thresholds and the probabilities are uncalibrated.
 
-G-SQL-inspired hints can combine grouping, ranking, and comparison signals when they occur in the same question. Hints use existing schema business definitions and FK context. Independent wording can supply hints even when the classifier is uncertain. Guidance is inserted into the existing generation prompt, and every generated query goes through the existing read-only checks.
+The [G-SQL adaptation](REQUIREMENTS.md#research-reference) can combine grouping, ranking, and comparison signals when they occur in the same question. Hints use existing schema business definitions and FK context. Independent wording can supply hints even when the classifier is uncertain. Guidance is inserted into the existing generation prompt, and every generated query goes through the existing read-only checks.
 
 ## Semantic checks and clarification
 

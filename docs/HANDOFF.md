@@ -123,3 +123,12 @@ Batch 08A is complete. Its workbench changes and verification are recorded separ
 - The fake-provider smoke exercised all 62 trial paths. A simulated quota response stopped after the first request and preserved the attempted failure. The focused suite passed 80 tests with the sandbox-incompatible API test deselected. `pip check` and Chinook integrity verification passed. The research batch made no application, fixture, or dependency changes.
 
 Batch 08B is approved and complete. The benchmark evidence and methodology are included in the research batch.
+
+## Batch 08C final verification
+
+- README is the setup, configuration, MiniLM preparation, and troubleshooting entry point. [DEMO.md](DEMO.md) gives an offline walkthrough and fixture-verified answers. The requirements and architecture distinguish QueryMind’s LLM guidance from G-SQL’s template-driven generation. IEEE Xplore confirmed the citation and DOI. The benchmark questions, raw trace, and published tables were reverified offline.
+- **237 backend and 6 frontend tests passed** using the repository environment. `pip check` passed. The existing Starlette TestClient deprecation warning remains. The scripted pipeline returned 3,503 tracks. The loopback smoke used the stock fake provider, local MiniLM, and temporary history. It verified workbench and schema serving, hybrid result metadata, saved-result restoration, and clarification with zero model calls. The first smoke question requested a count, so semantic review rejected the canned `SELECT 1`. Using the file-types example exercised the intended canned-result path.
+- The tracked files and pending documentation were reviewed for credentials and unintended artifacts. Local credentials, virtual environments, generated caches, history files, and model files stay outside Git. Historical screenshots are referenced by their associated batch.
+- Batch 08C is approved. All planned batches from 00 through 08C are complete. Live availability depends on account quota and model availability. Deferred work includes screen-reader and spreadsheet-application checks, measuring column-level retrieval coverage, broadening the benchmark, and testing repair with targeted live cases. The service remains single-user and local. No new provider calls were made in this batch.
+
+The closeout review found no matches for configured credentials or common secret formats in the reviewed Git history and documentation. Older commits retain a Git identity email and a Freebuff project identifier. The current tree excludes the Freebuff metadata.

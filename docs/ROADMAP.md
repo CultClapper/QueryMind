@@ -14,5 +14,6 @@
 | 07C | Complete | Persistent history and CSV export | Restart, restore, deletion, retention, CSV security, and desktop/mobile verification |
 | 08A | Complete | Final workbench polish and system verification | Cross-browser workflows, fresh Linux setup, full regression, and live hybrid screenshots |
 | 08B | Approved and complete | Chinook research evaluation | Fifteen independently verified questions, four configurations, separate ambiguity trials, and reproducible results |
+| 08C | Approved and complete | Final documentation and demo | Verified setup, IEEE traceability, repository review, final offline regression, and smoke demo |
 
-Defer conversational follow-ups until the core demo meets its acceptance criteria. Confirm free-tier models, data handling, and benchmark acceptance criteria before their implementation batches.
+All planned batches from 00 through 08C are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.

@@ -25,7 +25,7 @@ For each ambiguous question, the three SQL-only arms get the original question o
 
 ## Reproduction
 
-Use the repository's Linux `.venv` and the documented [local MiniLM setup](TESTING.md#optional-cpu-semantic-retrieval). From the repository root, validate references and regenerate the tables without cloud access.
+Use the repository's Linux `.venv` and the documented [local MiniLM setup](../README.md#optional-hybrid-retrieval). From the repository root, validate references and regenerate the tables without cloud access.
 
 The recorded run used Python 3.12.3, SQLite 3.45.1, scikit-learn 1.10.0, ONNX Runtime 1.23.2, and tokenizers 0.22.2. The existing MiniLM loader verifies the two pinned artifact digests before inference.
 
