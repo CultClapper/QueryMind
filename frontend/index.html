@@ -27,18 +27,22 @@
     </button>
   </header>
   <div class="layout">
-    <nav id="sidebar" aria-label="Query history">
-      <div class="sidebar-heading">Workspace</div>
-      <a class="new-query" href="#question"><span aria-hidden="true">+</span> New question</a>
-      <div class="history-header">
-        <h2 id="history-heading" tabindex="-1">Saved queries</h2>
-        <button type="button" id="clear-history" hidden>Clear all</button>
+    <div class="panel-slot sidebar-slot">
+      <div class="panel-clip">
+        <nav id="sidebar" aria-label="Query history">
+          <div class="sidebar-heading">Workspace</div>
+          <a class="new-query" href="#question"><span aria-hidden="true">+</span> New question</a>
+          <div class="history-header">
+            <h2 id="history-heading" tabindex="-1">Saved queries</h2>
+            <button type="button" id="clear-history" hidden>Clear all</button>
+          </div>
+          <p id="history-status" role="status">Loading saved queries…</p>
+          <ol id="saved-queries"></ol>
+          <h2 id="session-heading" hidden>Current session</h2>
+          <ol id="query-nav" hidden></ol>
+        </nav>
       </div>
-      <p id="history-status" role="status">Loading saved queries…</p>
-      <ol id="saved-queries"></ol>
-      <h2 id="session-heading" hidden>Current session</h2>
-      <ol id="query-nav" hidden></ol>
-    </nav>
+    </div>
     <main id="workspace" tabindex="-1">
       <div class="content">
         <header class="workspace-heading">
@@ -79,14 +83,18 @@
         </section>
       </div>
     </main>
-    <aside id="inspector" aria-labelledby="inspector-heading" hidden>
-      <h2 id="inspector-heading" tabindex="-1">Technical inspector</h2>
-      <label for="inspect-query">Question</label>
-      <select id="inspect-query" disabled>
-        <option value="">No queries yet</option>
-      </select>
-      <div id="inspect-details"><p>Execution details will appear after you run a query.</p></div>
-    </aside>
+    <div class="panel-slot inspector-slot">
+      <div class="panel-clip">
+        <aside id="inspector" aria-labelledby="inspector-heading" inert>
+          <h2 id="inspector-heading" tabindex="-1">Technical inspector</h2>
+          <label for="inspect-query">Question</label>
+          <select id="inspect-query" disabled>
+            <option value="">No queries yet</option>
+          </select>
+          <div id="inspect-details"><p>Execution details will appear after you run a query.</p></div>
+        </aside>
+      </div>
+    </div>
   </div>
   <dialog id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-description">
     <form method="dialog">

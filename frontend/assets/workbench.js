@@ -30,30 +30,34 @@ function element(tag, text, className) {
 }
 
 function setPanel(name, open) {
-  byId(name).hidden = !open;
-  byId(`toggle-${name}`).setAttribute("aria-expanded", String(open));
+  const panel = byId(name);
+  const toggle = byId(`toggle-${name}`);
+  if (!open && panel.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+  panel.inert = !open;
+  panel.closest(".panel-slot").dataset.open = String(open);
+  toggle.setAttribute("aria-expanded", String(open));
 }
 
 for (const name of ["sidebar", "inspector"]) {
   const toggle = byId(`toggle-${name}`);
   toggle.addEventListener("click", () => {
-    const open = byId(name).hidden;
+    const open = toggle.getAttribute("aria-expanded") === "false";
     setPanel(name, open);
     if (open) byId(name === "inspector" ? "inspector-heading" : "history-heading").focus();
   });
   byId(name).addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      setPanel(name, false);
       toggle.focus();
+      setPanel(name, false);
     }
   });
 }
 
-if (narrowLayout.matches) setPanel("sidebar", false);
-narrowLayout.addEventListener("change", ({ matches }) => {
-  const sidebarHadFocus = byId("sidebar").contains(document.activeElement);
-  setPanel("sidebar", !matches);
-  if (matches && sidebarHadFocus) byId("toggle-sidebar").focus();
+setPanel("sidebar", !narrowLayout.matches);
+narrowLayout.addEventListener("change", ({ matches }) => setPanel("sidebar", !matches));
+
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => document.querySelector(".layout").classList.add("panels-ready"));
 });
 
 byId("sidebar").querySelector(".new-query").addEventListener("click", (event) => {

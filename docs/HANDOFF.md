@@ -132,3 +132,9 @@ Batch 08B is approved and complete. The benchmark evidence and methodology are i
 - Batch 08C is approved. All planned batches from 00 through 08C are complete. Live availability depends on account quota and model availability. Deferred work includes screen-reader and spreadsheet-application checks, measuring column-level retrieval coverage, broadening the benchmark, and testing repair with targeted live cases. The service remains single-user and local. No new provider calls were made in this batch.
 
 The closeout review found no matches for configured credentials or common secret formats in the reviewed Git history and documentation. Older commits retain a Git identity email and a Freebuff project identifier. The current tree excludes the Freebuff metadata.
+
+## Batch 09A panel reveal
+
+- Both workbench panels reveal from their respective edges on desktop while the workspace resizes. Stacked panels reveal vertically at the existing breakpoints. The 250 ms transitions include a content fade and toggle color changes. Closed panels are inert, initial visibility settles without animation, and reduced motion applies state changes immediately.
+- Headless Firefox passed independent and combined toggles, intermediate transition frames, rapid reversals, workspace resizing, Escape and focus checks, and horizontal overflow checks at 1366, 900, and 500 CSS pixels. Reduced-motion checks passed at 1366 and 500 pixels. Query execution and saved-result restoration passed with the fake provider and temporary history.
+- The JavaScript syntax check, all 6 frontend chart and CSV tests, and the focused FastAPI asset-serving test passed. The serving test emitted the existing Starlette TestClient deprecation warning. Cross-browser and screen-reader verification remain open. Batch 09A is ready for approval.
