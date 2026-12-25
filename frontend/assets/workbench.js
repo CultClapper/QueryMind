@@ -40,12 +40,32 @@ function setPanel(name, open) {
 
 for (const name of ["sidebar", "inspector"]) {
   const toggle = byId(`toggle-${name}`);
+  const panel = byId(name);
+  const slot = panel.closest(".panel-slot");
+  const heading = byId(name === "inspector" ? "inspector-heading" : "history-heading");
+  const stacked = name === "sidebar" ? narrowLayout : matchMedia("(max-width: 1050px)");
+  let revealFrame;
+
+  function followReveal() {
+    if (panel.inert || document.activeElement !== heading || !stacked.matches) return;
+    // Follow a short inspector reveal, or keep the heading in view for a tall panel.
+    const target = name === "inspector" && slot.clientHeight <= innerHeight / 2 ? slot : heading;
+    target.scrollIntoView({ block: "nearest", behavior: "instant" });
+    if (slot.getAnimations().some(animation => animation.transitionProperty === "grid-template-rows")) {
+      revealFrame = requestAnimationFrame(followReveal);
+    }
+  }
+
   toggle.addEventListener("click", () => {
+    cancelAnimationFrame(revealFrame);
     const open = toggle.getAttribute("aria-expanded") === "false";
     setPanel(name, open);
-    if (open) byId(name === "inspector" ? "inspector-heading" : "history-heading").focus();
+    if (open) {
+      heading.focus({ preventScroll: stacked.matches });
+      followReveal();
+    }
   });
-  byId(name).addEventListener("keydown", (event) => {
+  panel.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       toggle.focus();
       setPanel(name, false);
@@ -55,10 +75,6 @@ for (const name of ["sidebar", "inspector"]) {
 
 setPanel("sidebar", !narrowLayout.matches);
 narrowLayout.addEventListener("change", ({ matches }) => setPanel("sidebar", !matches));
-
-requestAnimationFrame(() => {
-  requestAnimationFrame(() => document.querySelector(".layout").classList.add("panels-ready"));
-});
 
 byId("sidebar").querySelector(".new-query").addEventListener("click", (event) => {
   event.preventDefault();

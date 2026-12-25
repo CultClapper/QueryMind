@@ -79,33 +79,75 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .inspector-toggle { margin-left: auto; }
 #toggle-sidebar[aria-expanded="true"], #toggle-inspector[aria-expanded="true"] { color: var(--accent); }
 
+/* The panels sit behind the foreground. Each foreground edge can move independently. */
+@property --left-reveal {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --right-reveal {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 .layout {
-  --panel-transition: 250ms cubic-bezier(.25, .8, .25, 1);
+  --sidebar-width: 248px;
+  --inspector-width: 304px;
+  --left-reveal: 0px;
+  --right-reveal: 0px;
+  --left-inset: min(var(--left-reveal), var(--sidebar-width));
+  --right-inset: min(var(--right-reveal), var(--inspector-width));
+  --reveal-transition: 500ms ease;
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-areas: "sidebar workspace inspector";
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  min-height: calc(100vh - 64px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(calc(100vh - 64px), auto);
 }
-.sidebar-slot { grid-area: sidebar; --panel-width: 248px; }
-.inspector-slot { grid-area: inspector; --panel-width: 304px; }
-/* The slot changes size while the panel keeps its full content width. */
-.panel-slot { display: grid; grid-template-rows: 0fr; width: 0; min-width: 0; }
-.sidebar-slot:not([data-open="false"]), .inspector-slot[data-open="true"] {
-  grid-template-rows: 1fr;
-  width: var(--panel-width);
-}
-.panel-clip { display: flex; min-width: 0; min-height: 0; overflow: clip; }
-.sidebar-slot .panel-clip { justify-content: end; }
-#sidebar, #inspector { flex: none; width: var(--panel-width); padding: 24px; }
+.layout:has(.sidebar-slot:not([data-open="false"])) { --left-reveal: var(--sidebar-width); }
+.layout:has(.inspector-slot[data-open="true"]) { --right-reveal: var(--inspector-width); }
+
+.panel-slot, #workspace { grid-area: 1 / 1; min-width: 0; }
+.panel-slot { contain: size; position: relative; overflow: clip; }
+.sidebar-slot { justify-self: start; width: var(--sidebar-width); }
+.inspector-slot { justify-self: end; width: var(--inspector-width); }
+.panel-clip { height: 100%; overflow: auto; }
+#sidebar, #inspector { min-height: 100%; padding: 24px; }
 #sidebar { border-right: 1px solid var(--border); }
 #inspector { border-left: 1px solid var(--border); }
-.panel-slot[data-open="false"] > .panel-clip, .inspector-slot:not([data-open]) > .panel-clip { opacity: 0; }
+
+.panel-slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--workspace);
+}
+.sidebar-slot::after { transform: translateX(var(--left-inset)); }
+.inspector-slot::after { transform: translateX(calc(-1 * var(--right-inset))); }
+
+#workspace {
+  position: relative;
+  z-index: 1;
+  margin-left: var(--left-inset);
+  margin-right: var(--right-inset);
+  background: var(--workspace);
+}
+#workspace:focus-visible { outline-offset: -3px; }
+
+/* Reserve a pane's full width while any part is exposed to avoid reflow on every frame. */
+.content.workspace-foreground {
+  --left-reserved: round(up, var(--left-inset), max(1px, var(--sidebar-width)));
+  --right-reserved: round(up, var(--right-inset), max(1px, var(--inspector-width)));
+  max-width: min(1120px, calc(100cqw - var(--left-reserved) - var(--right-reserved)));
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .panels-ready .panel-slot { transition: width var(--panel-transition), grid-template-rows var(--panel-transition); }
-  .panels-ready .panel-clip { transition: opacity var(--panel-transition); }
-  .topbar:has(+ .panels-ready) :is(#toggle-sidebar, #toggle-inspector) {
-    transition: color 250ms ease, border-color 250ms ease;
+  .layout {
+    transition: --left-reveal var(--reveal-transition), --right-reveal var(--reveal-transition);
+  }
+  :is(#toggle-sidebar, #toggle-inspector) {
+    transition: color var(--reveal-transition), border-color var(--reveal-transition);
   }
 }
 
@@ -116,7 +158,6 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 #query-nav a { display: block; text-decoration: none; padding: 8px 4px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 #empty-results p, .workspace-heading p, #inspect-details p { color: var(--secondary); }
 
-main { grid-area: workspace; min-width: 0; background: var(--workspace); }
 .content { max-width: 1120px; margin-inline: auto; padding: 32px; }
 .workspace-heading { margin-bottom: 16px; }
 .workspace-heading p { margin-top: 4px; overflow-wrap: anywhere; }
@@ -157,34 +198,59 @@ td.null { color: var(--secondary); }
 pre { padding: 12px; background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 var(--mono); }
 
 @media (max-width: 1050px) {
+  .topbar { position: sticky; top: 0; z-index: 3; background: var(--background); }
+  .skip { z-index: 4; }
+  #inspector-heading { scroll-margin-top: 84px; }
   .layout {
-    grid-template-areas: "sidebar workspace" "inspector inspector";
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    --inspector-width: 0px;
+    grid-template-rows: minmax(calc(100vh - 64px), auto) auto;
   }
-  .layout .inspector-slot { width: auto; }
-  .inspector-slot .panel-clip { display: block; }
-  #inspector { width: auto; border: 0; border-top: 1px solid var(--border); }
+  .inspector-slot {
+    grid-area: 2 / 1;
+    width: 100%;
+    display: grid;
+    grid-template-rows: 0fr;
+    contain: none;
+  }
+  .inspector-slot[data-open="true"] { grid-template-rows: 1fr; }
+  .inspector-slot .panel-clip { height: auto; min-height: 0; overflow: clip; }
+  .inspector-slot::after { display: none; }
+  #inspector { position: relative; border: 0; border-top: 1px solid var(--border); }
+  #inspector::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--workspace);
+  }
+  .inspector-slot[data-open="true"] #inspector::after { transform: translateY(100%); }
 }
 @media (max-width: 650px) {
   .topbar, .content, #sidebar, #inspector { padding: 16px; }
-  .topbar { position: sticky; top: 0; z-index: 2; background: var(--background); }
-  .skip { z-index: 3; }
   .top-label { display: none; }
   .layout {
-    grid-template-areas: "sidebar" "workspace" "inspector";
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    --sidebar-width: 0px;
+    grid-template-rows: auto minmax(calc(100vh - 64px), auto) auto;
   }
-  .layout .sidebar-slot { width: auto; grid-template-rows: 0fr; }
-  .layout .sidebar-slot[data-open="true"] { grid-template-rows: 1fr; }
-  .sidebar-slot:not([data-open]) > .panel-clip { opacity: 0; }
-  .sidebar-slot .panel-clip { display: block; }
-  #sidebar { width: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar-slot {
+    width: 100%;
+    display: grid;
+    grid-template-rows: 0fr;
+    contain: none;
+  }
+  .sidebar-slot[data-open="true"] { grid-template-rows: 1fr; }
+  .sidebar-slot .panel-clip { height: auto; min-height: 0; overflow: clip; }
+  .sidebar-slot::after { display: none; }
+  #workspace { grid-area: 2 / 1; }
+  .inspector-slot { grid-area: 3 / 1; }
+  #sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
   #saved-queries { max-height: 40dvh; overflow-y: auto; }
   #saved-queries :focus-visible { outline-offset: -2px; }
-  #sidebar, #inspector-heading, #workspace, #question, .entry h3 { scroll-margin-top: 84px; }
+  #sidebar, #history-heading, #workspace, #question, .entry h3 { scroll-margin-top: 84px; }
   .provider-field { flex-wrap: wrap; }
+}
+@media (max-width: 1050px) and (prefers-reduced-motion: no-preference) {
+  .panel-slot { transition: grid-template-rows var(--reveal-transition); }
+  #inspector::after { transition: transform var(--reveal-transition); }
 }
 
 button[aria-disabled="true"] { opacity: .7; cursor: default; }

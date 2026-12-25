@@ -15,6 +15,7 @@
 | 08A | Complete | Final workbench polish and system verification | Cross-browser workflows, fresh Linux setup, full regression, and live hybrid screenshots |
 | 08B | Approved and complete | Chinook research evaluation | Fifteen independently verified questions, four configurations, separate ambiguity trials, and reproducible results |
 | 08C | Approved and complete | Final documentation and demo | Verified setup, IEEE traceability, repository review, final offline regression, and smoke demo |
-| 09A | Implemented, awaiting approval | Animated sidebar and inspector reveal | Desktop, tablet, and mobile checks for reversible transitions, focus, reduced motion, overflow, and fake-provider query and history |
+| 09A | Approved and complete | Animated sidebar and inspector reveal | Desktop, tablet, and mobile checks for reversible transitions, focus, reduced motion, overflow, and fake-provider query and history |
+| 09B | Approved and complete | Stationary panel reveal based on Codrops effect 2 | Intermediate-frame comparison, simultaneous panels, reversible motion, responsive layout, and keyboard checks |
 
-All planned batches from 00 through 08C are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.
+All planned batches from 00 through 09B are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.
