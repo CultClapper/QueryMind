@@ -56,20 +56,20 @@ def _question_in_prompt(prompt: str) -> str:
     assert start != -1
     start += len(marker)
     end = prompt.find("\n\n", start)
-    return prompt[start:] if end == -1 else prompt[start:end]
+    return (prompt[start:] if end == -1 else prompt[start:end]).strip()
 
 
 def _responder(generate_sql=None, correct_with=None):
     def respond(prompt: str) -> str:
-        if "Correct the failed" in prompt:
+        if prompt.startswith("Return one corrected SELECT query only"):
             return (correct_with or (lambda q: CANONICAL_SQL))(
                 _question_in_prompt(prompt)
             )
-        if "Generate exactly one" in prompt:
+        if prompt.startswith("Return the SQL query only"):
             return (generate_sql or (lambda q: CANONICAL_SQL))(
                 _question_in_prompt(prompt)
             )
-        if "Identify the most likely cause" in prompt:
+        if prompt.startswith("Identify the likely"):
             return "A referenced column does not exist."
         return "It reads the matching rows."
 

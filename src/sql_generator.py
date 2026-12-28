@@ -7,6 +7,8 @@ Generates preliminary SQL for a question by building the prompt
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pydantic import BaseModel
 
 from .llm_client import LLMClient, LLMUsage
@@ -49,7 +51,8 @@ class SQLGenerator:
         self.dialect = dialect
 
     def generate(
-        self, question: str, schema_context: DatabaseSchema, *, guidance: tuple[str, ...] = ()
+        self, question: str, schema_context: DatabaseSchema, *, guidance: tuple[str, ...] = (),
+        selection_reasons: Mapping[str, list[str]] | None = None,
     ) -> SQLGenerationResult:
         """Generate preliminary SQL for a question.
 
@@ -64,7 +67,7 @@ class SQLGenerator:
         if self.client.provider != "fake":
             schema_context = cloud_schema_context(schema_context)
         prompt = build_generation_prompt(
-            question, schema_context, dialect=self.dialect, guidance=guidance
+            question, schema_context, dialect=self.dialect, guidance=guidance, selection_reasons=selection_reasons
         )
         completion = self.client.complete(prompt)
         sql = normalize_sql(completion.text)

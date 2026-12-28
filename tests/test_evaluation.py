@@ -71,7 +71,7 @@ def _question_in_prompt(prompt: str) -> str:
     assert start != -1, f"prompt has no question: {prompt[:80]!r}"
     start += len(marker)
     end = prompt.find("\n\n", start)
-    return prompt[start:] if end == -1 else prompt[start:end]
+    return (prompt[start:] if end == -1 else prompt[start:end]).strip()
 
 
 def _responder(generate_sql=None, correct_with=None):
@@ -83,15 +83,15 @@ def _responder(generate_sql=None, correct_with=None):
     """
 
     def respond(prompt: str) -> str:
-        if "Correct the failed" in prompt:
+        if prompt.startswith("Return one corrected SELECT query only"):
             if correct_with is not None:
                 return correct_with(_question_in_prompt(prompt))
             return CORRECT_SQL[_question_in_prompt(prompt)]
-        if "Generate exactly one" in prompt:
+        if prompt.startswith("Return the SQL query only"):
             if generate_sql is not None:
                 return generate_sql(_question_in_prompt(prompt))
             return CORRECT_SQL[_question_in_prompt(prompt)]
-        if "Identify the most likely cause" in prompt:
+        if prompt.startswith("Identify the likely"):
             return "The SQL references a column that does not exist."
         return "It reads the matching rows and returns them."
 

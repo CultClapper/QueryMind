@@ -1,0 +1,4 @@
+Use only the supplied schema and listed foreign keys.
+Project requested columns, avoiding SELECT *. Preserve all conditions and comparisons.
+Filter the intended entity, joining from the output if needed.
+Samples and matches are non-exhaustive. Query requested values even without a match. Never substitute WHERE 0 or WHERE 1=0.

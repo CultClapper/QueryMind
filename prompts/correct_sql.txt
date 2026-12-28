@@ -1,20 +1,12 @@
-{task} {dialect} query.
+Return one corrected SELECT query only (read-only {dialect}).
+{rules}
+
+{guidance}Schema:
+{schema}
 
 Question:
 {question}
 
-Schema:
-{schema}
-
-Previous SQL:
-{sql}
-
-{feedback}:
-{error}
-
-Reason:
-{reason}
-
-Rules:
-- Return one corrected SELECT query only.
-- Use only the supplied schema.
+Previous SQL: {sql}
+{feedback}: {error}
+Reason: {reason}

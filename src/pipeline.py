@@ -125,7 +125,7 @@ class QueryMindPipeline:
 
         stage = time.perf_counter()
         generated = SQLGenerator(client, dialect=self.dialect).generate(
-            question, retrieval.context, guidance=tuple(guidance)
+            question, retrieval.context, guidance=tuple(guidance), selection_reasons=retrieval.selection_reasons
         )
         timings["generation_ms"] = (time.perf_counter() - stage) * 1000
         if generated.sql is None:
@@ -159,7 +159,8 @@ class QueryMindPipeline:
             stage = time.perf_counter()
             refinement = SQLRefiner(
                 client, retrieval.context, executor=self.executor, dialect=self.dialect,
-                max_attempts=self.max_refinement_attempts,
+                max_attempts=self.max_refinement_attempts, guidance=tuple(guidance),
+                selection_reasons=retrieval.selection_reasons,
             ).refine(
                 question, sql, execution.error or "The query executed but failed a semantic check",
                 issues=pending, check=check,
@@ -246,7 +247,10 @@ class QueryMindPipeline:
                     stage = time.perf_counter()
                     prediction = self.classifier.predict(effective_question)
                     if self.enable_guidance and retrieval.context.tables:
-                        guidance = query_guidance(effective_question, prediction, retrieval.context)
+                        guidance = query_guidance(
+                            effective_question, prediction, retrieval.context,
+                            selection_reasons=retrieval.selection_reasons,
+                        )
                     timings["intent_ms"] = (time.perf_counter() - stage) * 1000
                     result = self._run(effective_question, timings, client, retrieval, guidance)
                     result.question = question

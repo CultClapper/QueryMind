@@ -187,3 +187,25 @@ The closeout review found no matches for configured credentials or common secret
 
 - The complete offline Python suite passed 266 tests with the existing Starlette TestClient deprecation warning. Coverage includes join columns, preserved alternatives, keyword pressure, unrelated-table exclusion, lookup limits, and privacy. Prompt templates, SQL validation, frontend, benchmark artifacts, and local start.sh were preserved. Neither cloud provider was called.
 - Role detection uses explicit wording and schema names or synonyms. It does not cover every paraphrase. An unverified path is a schema hint, and finite lookup and FK budgets can omit candidates. These results measure retrieval, with no change in SQL accuracy established. Batch 09D is approved.
+
+## Batch 09E SQL prompt reliability
+
+- Generation previously received tables and matches without the retrieval roles. Correction omitted generation safeguards and intent guidance. Reflection repeated value context for execution errors. Aggregate guidance could also treat a bare related-entity “by” filter as grouping.
+- Generation and correction now share the same SQL rules, compact role-aware schema, FK links, consolidated value evidence, and applicable intent guidance. The rules call for real filters even when evidence is missing, reject constant-false filter shortcuts, preserve requested conditions and comparisons, and prefer explicit columns. Reflection uses structural schema only. The existing cloud value allowlist applies before rendering. Read-only enforcement and semantic validation were not changed.
+- The comparison used the same nine questions, selected tables, scripted failures, and offline provider responses on both versions. It counts untruncated MiniLM WordPieces without special tokens from the captured cloud-filtered prompt text. These are size estimates, not provider billing counts.
+
+| Question | Generation | Reflection | Correction | Total |
+| --- | ---: | ---: | ---: | ---: |
+| List songs by Metallica. | 239 → 196 | 206 → 106 | 217 → 221 | 662 → 523 |
+| List songs by Iron Maiden. | 239 → 191 | 206 → 101 | 217 → 216 | 662 → 508 |
+| List songs titled Iron Maiden. | 133 → 121 | 100 → 55 | 111 → 146 | 344 → 322 |
+| List songs by AC/DC. | 242 → 198 | 209 → 107 | 220 → 223 | 671 → 528 |
+| List songs by ACDC. | 249 → 225 | 216 → 106 | 227 → 250 | 692 → 581 |
+| List songs by Prince. | 211 → 180 | 178 → 111 | 189 → 205 | 578 → 496 |
+| List all songs. | 122 → 103 | 89 → 50 | 100 → 128 | 311 → 281 |
+| List customers from Germany. | 141 → 133 | 108 → 60 | 119 → 158 | 368 → 351 |
+| List parts by North-Hub. | 154 → 173 | 121 → 102 | 132 → 198 | 407 → 473 |
+| **Total** | **1730 → 1520** | **1433 → 798** | **1532 → 1745** | **4695 → 4063** |
+
+- Combined prompt size fell 13.5%. Correction grew because it now carries the shared safeguards. The small non-Chinook case grew overall because its baseline had less redundant schema prose to remove.
+- The offline Python suite passed 277 tests with the existing Starlette TestClient deprecation warning. All 11 focused prompt-path tests passed again after the final normalization wording update. Scripted tests exercised generation, execution and semantic repair, grouping guidance, and cloud-context filtering without cloud requests. They do not establish live SQL accuracy or enforce prompt rules at runtime. Batch 09E is approved.

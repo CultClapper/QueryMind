@@ -7,7 +7,7 @@ for a corrected query and retries, with bounded attempts.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -45,24 +45,31 @@ class SQLRefiner:
         executor: SQLExecutor | None = None,
         dialect: str = "SQLite",
         max_attempts: int = settings.max_refinement_attempts,
+        *,
+        guidance: tuple[str, ...] = (),
+        selection_reasons: Mapping[str, list[str]] | None = None,
     ) -> None:
         self.client = client
         self.schema_context = schema_context if client.provider == "fake" else cloud_schema_context(schema_context)
         self.executor = executor if executor is not None else SQLExecutor()
         self.dialect = dialect
         self.max_attempts = max(0, min(max_attempts, 2))
+        self.guidance = guidance
+        self.selection_reasons = selection_reasons
 
     def _reflect(self, question: str, sql: str, error: str) -> str:
         """Ask the LLM to identify the most likely cause of failure."""
         prompt = build_reflection_prompt(
-            question, self.schema_context, sql, error, dialect=self.dialect
+            question, self.schema_context, sql, error, dialect=self.dialect,
+            selection_reasons=self.selection_reasons,
         )
         return self.client.complete(prompt).text.strip()
 
     def _correct(self, question: str, sql: str, error: str, reason: str, *, semantic: bool = False) -> str | None:
         """Ask the LLM for a corrected query; returns None if unusable."""
         prompt = build_correction_prompt(
-            question, self.schema_context, sql, error, reason, dialect=self.dialect, semantic=semantic
+            question, self.schema_context, sql, error, reason, dialect=self.dialect, semantic=semantic,
+            guidance=self.guidance, selection_reasons=self.selection_reasons,
         )
         corrected = normalize_sql(self.client.complete(prompt).text)
         return corrected or None

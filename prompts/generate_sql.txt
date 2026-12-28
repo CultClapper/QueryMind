@@ -1,10 +1,5 @@
-Generate exactly one read-only {dialect} SELECT query that answers the question below.
-
-Rules:
-- Use only the supplied schema.
-- Use the listed foreign-key relationships for joins.
-- Use supplied stored values as written. Samples and question matches are non-exhaustive.
-- Return the SQL query only, without Markdown or a trailing semicolon.
+Return the SQL query only: one read-only {dialect} SELECT.
+{rules}
 
 {guidance}Schema:
 {schema}

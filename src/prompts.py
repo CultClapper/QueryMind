@@ -9,18 +9,21 @@ matters.
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
 from .config import PROJECT_ROOT
-from .schema import DatabaseSchema, format_schema
+from .schema import DatabaseSchema
 
 PROMPTS_DIR = PROJECT_ROOT / "prompts"
 GENERATION_TEMPLATE = "generate_sql.txt"
 REFLECTION_TEMPLATE = "reflect_error.txt"
 CORRECTION_TEMPLATE = "correct_sql.txt"
 EXPLANATION_TEMPLATE = "explain_sql.txt"
+SQL_RULES = "sql_rules.txt"
 
 
 # Exact public labels from the pinned Chinook fixture. Everything else,
@@ -38,6 +41,8 @@ _CLOUD_SAMPLES = {
         "Protected MPEG-4 video file", "Purchased AAC audio file",
     })},
 }
+_LIST_REQUEST = re.compile(r"^\s*(?:list|show|display)\b", re.IGNORECASE)
+_CHAR_WIDTH = re.compile(r"^((?:N?VAR)?CHAR)\(\s*\d+\s*\)$", re.IGNORECASE)
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 
 
@@ -79,6 +84,69 @@ def _render(template_path: Path | str, **values: str) -> str:
     return _PLACEHOLDER.sub(lambda match: values.get(match[1], match[0]), text)
 
 
+def _prompt_schema(
+    schema: DatabaseSchema,
+    question: str,
+    guidance: tuple[str, ...],
+    selection_reasons: Mapping[str, list[str]] | None,
+    *,
+    diagnostic: bool = False,
+) -> str:
+    """Keep identifiers, roles and FK endpoints, consolidating repeated evidence."""
+    reasons = selection_reasons or {}
+    output = any("requested output entity" in labels for labels in reasons.values())
+    compact_listing = not guidance and (output or len(schema.tables) == 1) and _LIST_REQUEST.match(question)
+    lines = []
+    relationships = []
+    evidence: dict[tuple[str, str, str | None], list[str]] = {}
+    normalize = False
+    for name, table in schema.tables.items():
+        labels = reasons.get(name, [])
+        role = ""
+        if "requested output entity" in labels:
+            role = " [output]"
+        elif "possible related filter (value unverified)" in labels:
+            role = " [possible filter, unverified]"
+        elif "foreign-key bridge" in labels:
+            role = " [bridge]"
+        if diagnostic:
+            columns = ", ".join(column.name for column in table.columns)
+        else:
+            columns = ", ".join(
+                f"{column.name} {_CHAR_WIDTH.sub(r'\1', column.type)}".rstrip()
+                + (" PK" if column.primary_key else "") for column in table.columns
+            )
+        lines.append(f"Table: {name}{role} ({columns})")
+        if table.description and not (diagnostic or compact_listing):
+            lines.append(table.description)
+        relationships.extend(f"{name}.{fk.from_column} -> {fk.table}.{fk.column}" for fk in table.foreign_keys)
+        if diagnostic:
+            continue
+        for column in table.columns:
+            qualified = f"{name}.{column.name}"
+            matches = table.value_matches.get(column.name, [])
+            samples = table.sample_values.get(column.name, [])
+            if samples and not matches:
+                lines.append(f"  {column.name} sample values: {', '.join(str(value) for value in samples)}")
+            for match in matches:
+                stored = match.value if match.value != match.mention else None
+                evidence.setdefault((match.mention, match.kind, stored), []).append(qualified)
+                normalize |= match.kind == "punctuation-normalized" and match.value is None
+    if relationships:
+        lines.extend(("Relationships:", *relationships))
+    if evidence:
+        for (mention, kind, stored), columns in evidence.items():
+            spelling = f", stored {json.dumps(stored, ensure_ascii=False)}" if stored is not None else ""
+            lines.append(f"question match {json.dumps(mention, ensure_ascii=False)} ({kind}){spelling}: {', '.join(columns)}")
+        if normalize:
+            lines.append("For punctuation-normalized matches with withheld spelling, normalize case and separators on both sides.")
+    return "\n".join(lines) or "(none)"
+
+
+def _guidance_block(guidance: tuple[str, ...]) -> str:
+    return "Guidance:\n" + "\n".join(dict.fromkeys(guidance)) + "\n\n" if guidance else ""
+
+
 def build_generation_prompt(
     question: str,
     schema_context: DatabaseSchema,
@@ -86,6 +154,7 @@ def build_generation_prompt(
     template_path: Path | str | None = None,
     *,
     guidance: tuple[str, ...] = (),
+    selection_reasons: Mapping[str, list[str]] | None = None,
 ) -> str:
     """Build the SQL generation prompt for a question.
 
@@ -104,9 +173,10 @@ def build_generation_prompt(
     return _render(
         template,
         dialect=dialect,
-        schema=format_schema(schema_context),
+        schema=_prompt_schema(schema_context, question, guidance, selection_reasons),
         question=question,
-        guidance="Guidance:\n" + "\n".join(guidance) + "\n\n" if guidance else "",
+        guidance=_guidance_block(guidance),
+        rules=_load_template(PROMPTS_DIR / SQL_RULES).strip(),
     )
 
 
@@ -117,13 +187,15 @@ def build_reflection_prompt(
     error: str,
     dialect: str = "SQLite",
     template_path: Path | str | None = None,
+    *,
+    selection_reasons: Mapping[str, list[str]] | None = None,
 ) -> str:
     """Build the error-reflection prompt (identify the cause, no SQL)."""
     template = template_path or PROMPTS_DIR / REFLECTION_TEMPLATE
     return _render(
         template,
         dialect=dialect,
-        schema=format_schema(schema_context),
+        schema=_prompt_schema(schema_context, question, (), selection_reasons, diagnostic=True),
         question=question,
         sql=sql,
         error=error,
@@ -140,13 +212,17 @@ def build_correction_prompt(
     template_path: Path | str | None = None,
     *,
     semantic: bool = False,
+    guidance: tuple[str, ...] = (),
+    selection_reasons: Mapping[str, list[str]] | None = None,
 ) -> str:
     """Build the correction prompt (return one corrected SELECT only)."""
     template = template_path or PROMPTS_DIR / CORRECTION_TEMPLATE
     return _render(
         template,
         dialect=dialect,
-        schema=format_schema(schema_context),
+        schema=_prompt_schema(schema_context, question, guidance, selection_reasons),
+        guidance=_guidance_block(guidance),
+        rules=_load_template(PROMPTS_DIR / SQL_RULES).strip(),
         question=question,
         sql=sql,
         error=error,

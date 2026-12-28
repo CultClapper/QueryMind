@@ -1,16 +1,9 @@
-The following {dialect} query failed to execute.
-
-Question:
-{question}
+Identify the likely {dialect} execution error in one sentence. Do not generate SQL yet.
 
 Schema:
 {schema}
 
-SQL:
-{sql}
-
-Database error:
-{error}
-
-Identify the most likely cause of the failure.
-Do not generate SQL yet.
+Question:
+{question}
+SQL: {sql}
+Database error: {error}

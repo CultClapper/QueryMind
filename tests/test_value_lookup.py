@@ -80,7 +80,7 @@ def test_non_chinook_ambiguity_high_cardinality_and_cloud_boundary(inventory):
     assert '"North-Hub"' in build_generation_prompt(question, result.context)
     cloud = build_generation_prompt(question, cloud_schema_context(result.context))
     assert "North-Hub" not in cloud
-    assert cloud.count('question match "north hub" (punctuation-normalized)') == 2
+    assert 'question match "north hub" (punctuation-normalized): Depot.label, Depot.code' in cloud
     assert "North-Hub" not in result.public_trace().model_dump_json()
 
 
