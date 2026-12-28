@@ -18,5 +18,6 @@
 | 09A | Approved and complete | Animated sidebar and inspector reveal | Desktop, tablet, and mobile checks for reversible transitions, focus, reduced motion, overflow, and fake-provider query and history |
 | 09B | Approved and complete | Stationary panel reveal based on Codrops effect 2 | Intermediate-frame comparison, simultaneous panels, reversible motion, responsive layout, and keyboard checks |
 | 09C | Approved and complete | Bounded, question-aware database value evidence for entity recognition | Offline before-and-after retrieval, ambiguity, privacy, read-only access, and lookup budgets |
+| 09D | Approved and complete | Entity-aware schema ranking and foreign-key retrieval | Offline Hybrid comparison, output and filter roles, ambiguity, FK paths, bounded context, and trace privacy |
 
-All planned batches from 00 through 09C are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.
+All planned batches from 00 through 09D are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.

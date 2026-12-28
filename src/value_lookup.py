@@ -25,6 +25,7 @@ _MAX_COLUMN_STEPS = 80_000
 _TIMEOUT_SECONDS = 0.05
 _WORD = re.compile(r"[^\W_]+")
 _QUOTED = re.compile(r'''"([^"\n]+)"|“([^”\n]+)”|(?<!\w)'([^'\n]+)'(?!\w)''')
+_WHITESPACE = re.compile(r"\s")
 _SEPARATORS = re.compile(r"[\s./_'’‐‑‒–—-]+")
 _SPAN_BOUNDARY = re.compile(r'[,;!?“”"\n]|\.\s')
 _QUERY_WORDS = frozenset(
@@ -38,6 +39,24 @@ def _key(value: str) -> str:
     return _SEPARATORS.sub(" ", value.casefold()).strip() if len(value) <= _MAX_VALUE_LENGTH else ""
 
 
+def _short_compound(key: str) -> str:
+    """Compact short code-like groups without joining ordinary long words."""
+    if len(key) <= 11 and " " in key:
+        parts = key.split(" ")
+        if all(len(part) <= 3 and part.isalnum() for part in parts):
+            compact = "".join(parts)
+            if 4 <= len(compact) <= 8:
+                return compact
+    return ""
+
+
+def _stored_key(value: str) -> str:
+    key = _key(value)
+    if len(key) <= 11 and " " in key and not _WHITESPACE.search(value):
+        return _short_compound(key) or key
+    return key
+
+
 def _mentions(
     question: str, *, schema_signal: bool, excluded: set[str] | frozenset[str]
 ) -> dict[str, list[str]]:
@@ -47,6 +66,8 @@ def _mentions(
         if len(text) <= _MAX_VALUE_LENGTH and (key := _key(text)):
             if text not in mentions[key]:
                 mentions[key].append(text)
+            if (compact := _short_compound(key)) and text not in mentions[compact]:
+                mentions[compact].append(text)
 
     for quote in islice(_QUOTED.finditer(question), _MAX_WORDS):
         add(next(text.strip() for text in quote.groups() if text is not None))
@@ -73,11 +94,20 @@ def lookup_values(
     *,
     schema_signal: bool,
     excluded: set[str] | frozenset[str],
+    related: dict[str, int] | None = None,
 ) -> dict[str, dict[str, list[ValueMatch]]]:
     """Return partial evidence under fixed work and output budgets."""
     mentions = _mentions(question, schema_signal=schema_signal, excluded=excluded)
     if not mentions:
         return {}
+
+    related = related or {}
+
+    def priority(item: tuple[str, str]) -> tuple:
+        table, column = item
+        label = bool(_LABEL_SUFFIXES.search(column))
+        return (-related.get(table, 0) if label else 0,
+                table not in keyword_scores, not label, -keyword_scores.get(table, 0), item)
 
     columns = nsmallest(
         _MAX_COLUMNS,
@@ -87,10 +117,7 @@ def lookup_values(
             for column in table.columns
             if any(term in column.type.upper() for term in ("CHAR", "CLOB", "TEXT"))
         ),
-        key=lambda item: (
-            item[0] not in keyword_scores, not _LABEL_SUFFIXES.search(item[1]),
-            -keyword_scores.get(item[0], 0), item,
-        ),
+        key=priority,
     )
     if not columns:
         return {}
@@ -121,7 +148,7 @@ def lookup_values(
         )) as conn:
             conn.execute("PRAGMA query_only = ON")
             conn.execute("PRAGMA trusted_schema = OFF")
-            conn.create_function("qm_value_key", 1, _key, deterministic=True)
+            conn.create_function("qm_value_key", 1, _stored_key, deterministic=True)
             conn.create_function("qm_casefold", 1, str.casefold, deterministic=True)
             conn.set_progress_handler(progress, _PROGRESS_INTERVAL)
             ordinary_tables = set(_table_names(conn))
@@ -150,7 +177,7 @@ def lookup_values(
                     # An interrupted or changed column supplies no evidence.
                     continue
                 for (value,) in rows:
-                    candidates = mentions[_key(value)]
+                    candidates = mentions[_stored_key(value)]
                     kind = "punctuation-normalized"
                     mention = candidates[0]
                     for candidate in candidates:

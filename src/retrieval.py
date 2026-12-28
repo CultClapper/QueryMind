@@ -12,8 +12,8 @@ from typing import Literal
 from pydantic import BaseModel
 
 from .embeddings import Embedder
-from .schema import DatabaseSchema
-from .value_lookup import lookup_values
+from .schema import ColumnInfo, DatabaseSchema, ValueMatch
+from .value_lookup import _QUOTED, lookup_values
 
 # Words that carry no schema-relevance signal in a question.
 STOPWORDS = frozenset(
@@ -57,6 +57,10 @@ _MAX_TABLES = 8
 _MAX_HOPS = 5
 _RRF_K = 10
 _MIN_COSINE = 0.42
+_FILTER_MARKER = re.compile(r"\b(by|from|titled|named|called)\b", re.IGNORECASE)
+_SORT_PREFIX = re.compile(r"\b(?:order(?:ed)?|sort(?:ed)?|group(?:ed)?|rank(?:ed)?)\s*$", re.IGNORECASE)
+_VALUE_STRENGTH = {"exact": 3, "case-insensitive": 2, "punctuation-normalized": 1}
+_LABEL_TERMS = {"name", "title", "label"}
 Mode = Literal["keyword", "semantic", "hybrid"]
 
 
@@ -111,6 +115,10 @@ def _contains(words: set[str], expression: str) -> bool:
     return bool(terms) and terms <= words
 
 
+def _label(column: ColumnInfo) -> bool:
+    return bool(set(_tokens(column.name)[-1:]) & _LABEL_TERMS)
+
+
 def _matches(values: list, words: set[str], *, anchored: bool) -> list:
     matched = []
     for value in values:
@@ -134,11 +142,14 @@ class SchemaRetriever:
         self._vectors: list[list[float]] | None = None
         self._embedding_lock = Lock()
         self._documents: dict[str, Counter] = {}
+        self._table_terms: dict[str, list[list[str]]] = {}
         self._semantic_documents: list[str] = []
         self._graph: dict[str, set[str]] = {name: set() for name in schema.tables}
+        self._parents: dict[str, set[str]] = {name: set() for name in schema.tables}
         frequencies: Counter = Counter()
         for name, table in schema.tables.items():
             columns = [value for column in table.columns for value in (column.name, *column.synonyms)]
+            self._table_terms[name] = [_tokens(term) for term in (name, *table.synonyms)]
             names = " ".join((name, *table.synonyms))
             document = Counter(_tokens(f"{names} {names} {' '.join(columns)}"))
             self._documents[name] = document
@@ -147,6 +158,7 @@ class SchemaRetriever:
             self._semantic_documents.append(f"{names}. {table.description} Fields: {identifiers}.")
             for fk in table.foreign_keys:
                 if fk.table in schema.tables and fk.table != name:
+                    self._parents[name].add(fk.table)
                     self._graph[name].add(fk.table)
                     self._graph[fk.table].add(name)
         schema_plurals = {word[:-1] + "ies" if word.endswith("y") else word + "s" for word in frequencies}
@@ -191,6 +203,74 @@ class SchemaRetriever:
                     seen.add(neighbor)
                     pending.append([*path, neighbor])
         return []
+
+    def _filter_scope(self, question: str) -> tuple[str, str, str] | None:
+        quotes = list(_QUOTED.finditer(question))
+        marker = next((candidate for candidate in _FILTER_MARKER.finditer(question)
+                       if not any(quote.start() < candidate.start() < quote.end() for quote in quotes)), None)
+        if marker is None:
+            return None
+        prefix = question[:marker.start()]
+        kind = marker.group().lower()
+        if kind == "by" and _SORT_PREFIX.search(prefix):
+            return None
+        words = _tokens(prefix)
+        names = [
+            name for name, phrases in self._table_terms.items()
+            if any(phrase and any(words[i:i + len(phrase)] == phrase for i in range(len(words)))
+                   for phrase in phrases)
+        ]
+        qualifier = question[marker.end():].strip()
+        if len(names) == 1 and qualifier:
+            return names[0], kind, qualifier
+        return None
+
+    def _related_parents(self, output: str) -> dict[str, int]:
+        """Identify named outgoing FK ancestors and their distance from the output."""
+        pending = deque([(output, 0)])
+        seen = {output}
+        candidates = {}
+        while pending:
+            table, depth = pending.popleft()
+            if depth and any(_label(column) for column in self.schema.tables[table].columns):
+                candidates[table] = depth
+            if depth < _MAX_HOPS:
+                for parent in sorted(self._parents[table] - seen):
+                    seen.add(parent)
+                    pending.append((parent, depth + 1))
+        return candidates
+
+    def _scope_values(
+        self, output: str, kind: str, qualifier: str, live: dict[str, dict[str, list[ValueMatch]]],
+    ) -> dict[str, dict[str, list[ValueMatch]]]:
+        named = kind in {"titled", "named", "called"}
+        label_columns = {column.name for column in self.schema.tables[output].columns if _label(column)}
+        folded_qualifier = qualifier.casefold()
+        scoped = {}
+        for name, columns in live.items():
+            if name != output and (named or not self._path(name, {output})):
+                continue
+            found = {}
+            for column, matches in columns.items():
+                if named and column not in label_columns:
+                    continue
+                evidence = [match for match in matches if match.mention.casefold() in folded_qualifier]
+                if evidence:
+                    found[column] = evidence
+            if found:
+                scoped[name] = found
+        if kind == "from" and any(
+            match.kind != "punctuation-normalized"
+            for column, values in scoped.get(output, {}).items() if column not in label_columns
+            for match in values
+        ):
+            # A direct origin attribute suffices when no related entity is named.
+            qualifier_words = set(_tokens(qualifier))
+            return {
+                name: columns for name, columns in scoped.items()
+                if name == output or any(phrase and set(phrase) <= qualifier_words for phrase in self._table_terms[name])
+            }
+        return scoped
 
     def retrieve(self, question: str, min_score: float = 0.0, *, mode: Mode = "hybrid") -> RetrievalResult:
         words = set(_tokens(question))
@@ -250,20 +330,34 @@ class SchemaRetriever:
             matches[name] = found_values
 
         live_matches = {}
+        scope = None
+        hint = None
+        value_scores = {}
         if self.db_path is not None and mode != "semantic":
+            scope = self._filter_scope(question)
+            related = self._related_parents(scope[0]) if scope and scope[1] == "by" else {}
             live_matches = lookup_values(
                 self.db_path, self.schema, question, keyword,
                 schema_signal=any(set(evidence) - {"sample value match"} for evidence in reasons.values()),
-                excluded=self._non_entity_words,
+                excluded=self._non_entity_words, related=related,
             )
+            if scope:
+                output, kind, qualifier = scope
+                live_matches = self._scope_values(output, kind, qualifier, live_matches)
+                reasons[output].append("requested output entity")
+                if related and not live_matches and table_anchors <= {output}:
+                    if set(_tokens(qualifier)) - self._non_entity_words:
+                        deepest = max(related.values())
+                        endpoints = [name for name, depth in related.items() if depth == deepest]
+                        if len(endpoints) == 1:
+                            hint = endpoints[0]
             for name, columns in live_matches.items():
                 reasons[name].append("database value match")
-                reliable = any(match.kind != "punctuation-normalized"
-                               for values in columns.values() for match in values)
-                keyword[name] = keyword.get(name, self._bm25(name, words)) + (
-                    0 if matches[name] else 2 if reliable else 1
-                )
+                value_scores[name] = max(_VALUE_STRENGTH[value.kind]
+                                         for values in columns.values() for value in values)
                 for column, values in columns.items():
+                    quality = ", ".join(dict.fromkeys(value.kind for value in values))
+                    reasons[name].append(f"filter candidate: {column} ({quality})")
                     column_scores[name][column] += 1
                     matched = matches[name].setdefault(column, [])
                     matched.extend(match.value for match in values if match.value not in matched)
@@ -275,17 +369,37 @@ class SchemaRetriever:
         # Select at most one semantic-only expansion when clear lexical
         # evidence already defines the entities in the question.
         if keyword and semantic:
-            extra = sorted((name for name in semantic if name not in keyword),
+            extra = sorted((name for name in semantic if name not in keyword and name not in value_scores),
                            key=lambda name: (-semantic[name], name))
             admit = extra[:1] if not table_anchors and extra and semantic[extra[0]] >= 0.50 else []
-            semantic = {name: score for name, score in semantic.items() if name in keyword or name in admit}
+            semantic = {name: score for name, score in semantic.items() if name in keyword or name in value_scores or name in admit}
 
         merged: Counter = Counter()
         for signal in (keyword, semantic):
             for rank, name in enumerate(sorted(signal, key=lambda n: (-signal[n], n)), 1):
                 merged[name] += 1 / (_RRF_K + rank)
-        seeds = [name for name in sorted(merged, key=lambda n: (-merged[n], -keyword.get(n, 0), n))
-                 if merged[name] > min_score][:_MAX_SEEDS]
+        for name, strength in value_scores.items():
+            # Equal-quality values receive equal evidence even if one table sorts first.
+            rank = 1 + sum(other > strength for other in value_scores.values())
+            merged[name] += 1 / (_RRF_K + rank)
+        ranked = [name for name in sorted(merged, key=lambda n: (-merged[n], -keyword.get(n, 0), n))
+                  if merged[name] > min_score]
+        if scope and scope[0] in ranked:
+            output = scope[0]
+            candidates = [name for name in ranked if name in value_scores and name != output]
+            lexical = [
+                name for name in ranked if name != output and (
+                    name in table_anchors or "column match" in reasons[name]
+                )
+            ]
+            seeds = list(dict.fromkeys([output, *candidates, *lexical]))[:_MAX_SEEDS]
+            if hint and hint not in seeds and len(seeds) < _MAX_SEEDS and min_score <= 0:
+                seeds.append(hint)
+                reasons[hint].append("possible related filter (value unverified)")
+        else:
+            strong = [name for name in ranked if value_scores.get(name, 0) >= 2]
+            # Keep the leading lexical/semantic result and reserve remaining room for verified values.
+            seeds = list(dict.fromkeys([*ranked[:1], *strong, *ranked]))[:_MAX_SEEDS]
         retained = dict.fromkeys(seeds)
         connected: set[str] = set()
         paths: list[list[str]] = []
@@ -293,7 +407,8 @@ class SchemaRetriever:
         for seed in seeds:
             if seed in connected:
                 continue
-            path = self._path(seed, connected)
+            endpoints = {scope[0]} if scope and scope[0] in connected else connected
+            path = self._path(seed, endpoints)
             additions = [name for name in path if name not in retained]
             if path and len(retained) + len(additions) <= _MAX_TABLES:
                 paths.append(path)
@@ -318,7 +433,7 @@ class SchemaRetriever:
                 column for column in table.columns
                 if column_scores[name][column.name] > 0 or column.primary_key
                 or column.name in join_columns[name]
-                or _tokens(column.name)[-1:] in (["name"], ["title"])
+                or _label(column)
             ]
             tables[name] = table.model_copy(update={
                 "columns": cols, "foreign_keys": fks[name],

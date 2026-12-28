@@ -164,3 +164,26 @@ The closeout review found no matches for configured credentials or common secret
 - Lookups use read-only, query-only SQLite with trusted schema disabled and bound phrases. Limits include 32 ordinary text columns, 3 values per column, 12 per question, a 50 ms cooperative deadline, and SQLite progress budgets of 80,000 instructions per column and 250,000 per question. Warm Hybrid medians across 15 runs per question were 2.24–2.92 ms before and 16.55–17.52 ms after. There is no persistent value index. Large scans can time out, and short or common values may need quoting. This is not fuzzy or accent-insensitive search.
 - API traces omit value evidence. Cloud prompts can use question spans, source columns, and match quality, while canonical stored values remain subject to the existing cloud allowlist. The generation prompt treats samples and matches as non-exhaustive. No cloud provider was called, and these runs do not establish end-to-end SQL accuracy.
 - The offline suite passed 254 tests, including the first 17 value regressions, with the existing Starlette TestClient deprecation warning. The focused value suite subsequently passed all 18 tests, including explicit per-column and total output caps. Benchmark artifacts, frontend assets, and local startup configuration were preserved. Batch 09C is approved.
+
+## Batch 09D entity-aware Hybrid retrieval
+
+- Batch 09C folded live hits into keyword scores. It already found the three canonical artist names, but weak value evidence competed for the same seed slots. The baseline missed compact ACDC, offered no related context for Prince, selected the same tables for “by Iron Maiden” and “titled Iron Maiden,” and included a disconnected archive in the independent fixture.
+- Live value quality now has its own RRF input alongside BM25 and MiniLM. Scoped filters distinguish the requested output, local attributes, and related filter candidates. Strong values receive seed priority within the existing bounds. Related label lookups receive priority within the existing read-only work budget. Selected entities retain paths back to the output and FK endpoint columns. The inspector uses existing selection reasons to show roles and column-level match quality without stored values.
+- Offline pinned-MiniLM comparison used nine warm runs per question. Table order is omitted when the same set is retained.
+
+| Question | Before → after schema context | Columns | Formatted schema characters | Median ms |
+| --- | --- | ---: | ---: | ---: |
+| Songs by Metallica | Track, Album, Artist → same, Composer and Artist.Name retained | 9 → 9 | 642 → 642 | 17.00 → 21.64 |
+| Songs by Iron Maiden | Track, Album, Artist → same, Track.Name, Album.Title and Artist.Name retained, full path to Track reported | 8 → 8 | 660 → 660 | 17.77 → 18.56 |
+| Songs by AC/DC | Track, Album, Artist → same, Composer and Artist.Name retained | 9 → 9 | 634 → 634 | 17.52 → 18.51 |
+| Songs by ACDC | Track → Track, Album, Artist with normalized AC/DC evidence | 2 → 9 | 177 → 684 | 16.82 → 17.56 |
+| Songs by Prince | Track → Track, Album, Artist with an unverified related path and no value match | 2 → 8 | 177 → 543 | 16.55 → 17.17 |
+| Songs titled Iron Maiden | Track, Album, Artist → Track with Track.Name | 8 → 2 | 660 → 216 | 17.74 → 18.33 |
+| All songs | Track → Track | 2 → 2 | 177 → 177 | 2.09 → 2.10 |
+| Customers from Germany | Customer, Invoice → Customer with Customer.Country | 7 → 4 | 533 → 237 | 12.91 → 14.02 |
+| Parts by North-Hub | Part, Archive, Supplier, Shipment → Part, Supplier, Shipment | 9 → 7 | 558 → 435 | 2.16 → 2.36 |
+| Parts titled North-Hub | Part, Archive, Supplier, Shipment → Part | 9 → 2 | 558 → 135 | 2.14 → 2.27 |
+| Parts by Unknown | Part → Part, Supplier, Shipment, no value match | 2 → 7 | 98 → 361 | 1.82 → 1.89 |
+
+- The complete offline Python suite passed 266 tests with the existing Starlette TestClient deprecation warning. Coverage includes join columns, preserved alternatives, keyword pressure, unrelated-table exclusion, lookup limits, and privacy. Prompt templates, SQL validation, frontend, benchmark artifacts, and local start.sh were preserved. Neither cloud provider was called.
+- Role detection uses explicit wording and schema names or synonyms. It does not cover every paraphrase. An unverified path is a schema hint, and finite lookup and FK budgets can omit candidates. These results measure retrieval, with no change in SQL accuracy established. Batch 09D is approved.
