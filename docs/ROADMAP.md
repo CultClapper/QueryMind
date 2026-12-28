@@ -20,5 +20,6 @@
 | 09C | Approved and complete | Bounded, question-aware database value evidence for entity recognition | Offline before-and-after retrieval, ambiguity, privacy, read-only access, and lookup budgets |
 | 09D | Approved and complete | Entity-aware schema ranking and foreign-key retrieval | Offline Hybrid comparison, output and filter roles, ambiguity, FK paths, bounded context, and trace privacy |
 | 09E | Approved and complete | Shared generation and repair safeguards with compact entity-aware prompts | Offline prompt captures, token comparison, refinement, and value privacy regressions |
+| 09F | Approved and complete | Local SQL filter validation and adaptive semantic repair | Offline reference rows, genuine empty results, equivalent SQL, shared repair budget, and validation overhead |
 
-All planned batches from 00 through 09E are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.
+All planned batches from 00 through 09F are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.

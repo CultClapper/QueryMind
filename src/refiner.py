@@ -123,7 +123,8 @@ class SQLRefiner:
                 current_error = execution.error or "unknown execution error"
         return RefinementResult(
             sql=current_sql, attempts=self.max_attempts, reason=last_reason,
-            error=current_error, corrections=corrections, issues=pending,
+            error="SQL could not be verified after refinement" if pending else current_error,
+            corrections=corrections, issues=pending,
         )
 
 

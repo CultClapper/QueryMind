@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .embeddings import Embedder
 from .schema import ColumnInfo, DatabaseSchema, ValueMatch
@@ -82,6 +82,7 @@ class RetrievalResult(RetrievalTrace):
     column_scores: dict[str, dict[str, float]]
     matched_values: dict[str, dict[str, list]]
     expanded_tables: list[str]
+    filter_scope: tuple[str, str, str] | None = Field(default=None, exclude=True)
 
     def public_trace(self) -> RetrievalTrace:
         schema = DatabaseSchema(tables={
@@ -451,7 +452,7 @@ class SchemaRetriever:
             keyword_scores={name: round(keyword[name], 6) for name in tables if name in keyword},
             semantic_scores={name: round(semantic[name], 6) for name in tables if name in semantic},
             selection_reasons={name: reasons[name] for name in tables},
-            fk_paths=paths, expanded_tables=bridges,
+            fk_paths=paths, expanded_tables=bridges, filter_scope=scope,
             column_scores={name: column_scores[name] for name in tables},
             matched_values={name: matches[name] for name in tables},
             mode=("hybrid" if self.embedder is not None else "keyword") if mode == "hybrid" else mode,

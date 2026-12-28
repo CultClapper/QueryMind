@@ -5,6 +5,7 @@ from contextlib import closing
 
 import pytest
 
+from src import value_lookup
 from src.config import CHINOOK_PATH
 from src.retrieval import SchemaRetriever
 from src.schema import extract_schema, format_schema
@@ -21,7 +22,9 @@ def chinook():
     ("AC/DC", "AC/DC", "exact", "Composer"),
     ("ACDC", "AC/DC", "punctuation-normalized", "Composer"),
 ])
-def test_related_value_keeps_output_filter_and_join_columns(chinook, mention, stored, kind, local_column):
+def test_related_value_keeps_output_filter_and_join_columns(chinook, mention, stored, kind, local_column, monkeypatch):
+    # These assertions measure selection, not scheduling under the soft lookup deadline.
+    monkeypatch.setattr(value_lookup, "_TIMEOUT_SECONDS", 1)
     result = chinook.retrieve(f"List songs by {mention}")
     tables = result.context.tables
     assert set(tables) == {"Track", "Album", "Artist"}

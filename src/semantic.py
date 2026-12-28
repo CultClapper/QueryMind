@@ -7,7 +7,9 @@ import re
 from pydantic import BaseModel
 
 from .query_guidance import AVERAGE_REQUEST, COUNT_REQUEST
+from .retrieval import RetrievalResult
 from .schema import DatabaseSchema
+from .semantic_filters import filter_issues
 from .sql_validator import sql_tokens
 
 _GROUP = re.compile(r"\b(?:per|for each|grouped by)\b")
@@ -17,6 +19,11 @@ _RANK_CHOICES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
 _METRIC = re.compile(r"\b(?:revenue|units?|amount|spend(?:ing)?|orders?|invoices?|receipts?|purchases?|tracks counted|count|price|duration|play count|alphabetically|by name|by date)\b")
 
 ISSUE_GUIDANCE = {
+    "constant_false_filter": "Replace the unconditional false predicate with the requested database filter. Let the database determine whether it matches rows.",
+    "missing_requested_filter": "Apply the requested value filter to the appropriate entity or column. Keep the requested output and join it to the filtering entity if needed.",
+    "wrong_filter_column": "Apply the requested value to the intended entity column. Use the retrieval roles and value candidates; a matching title on the output is not a substitute for filtering a related entity.",
+    "missing_entity_relationship": "Connect the filtered entity to the requested output through the supplied foreign keys. Include intermediate tables and key comparisons where needed.",
+
     "expected_count": "The question asks for a count. Return the requested count rather than individual rows.",
     "expected_average": "The question asks for an average. Compute the requested mean.",
     "expected_grouping": "Return an aggregate for each requested group rather than a single overall total.",
@@ -63,6 +70,7 @@ def clarification_for(question: str, schema: DatabaseSchema) -> Clarification | 
 
 def semantic_issues(
     question: str, sql: str, row_count: int, truncated: bool, schema: DatabaseSchema,
+    *, retrieval: RetrievalResult | None = None, database_schema: DatabaseSchema | None = None,
 ) -> list[str]:
     """Flag observable mismatches, without attempting to prove SQL correctness."""
     question = question.casefold()
@@ -98,4 +106,4 @@ def semantic_issues(
         and not {"UNITPRICE", "QUANTITY"} <= identifiers
     ):
         issues.append("wrong_revenue_grain")
-    return issues
+    return [*issues, *filter_issues(question, tokens, database_schema or schema, retrieval)]

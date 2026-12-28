@@ -145,9 +145,12 @@ class QueryMindPipeline:
         def check(sql: str, result: ExecutionResult) -> list[str]:
             nonlocal checks
             checks += 1
+            review_started = time.perf_counter()
             issues = semantic_issues(
                 question, sql, len(result.rows or []), result.truncated, retrieval.context,
+                retrieval=retrieval, database_schema=self.schema,
             )
+            timings["semantic_ms"] = timings.get("semantic_ms", 0.0) + (time.perf_counter() - review_started) * 1000
             observed.update(dict.fromkeys(issues))
             return issues
 
