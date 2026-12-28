@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter, deque
+from pathlib import Path
 from threading import Lock
 from typing import Literal
 
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 
 from .embeddings import Embedder
 from .schema import DatabaseSchema
+from .value_lookup import lookup_values
 
 # Words that carry no schema-relevance signal in a question.
 STOPWORDS = frozenset(
@@ -79,7 +81,7 @@ class RetrievalResult(RetrievalTrace):
 
     def public_trace(self) -> RetrievalTrace:
         schema = DatabaseSchema(tables={
-            name: table.model_copy(update={"sample_values": {}})
+            name: table.model_copy(update={"sample_values": {}, "value_matches": {}})
             for name, table in self.context.tables.items()
         })
         return RetrievalTrace(
@@ -123,9 +125,12 @@ def _matches(values: list, words: set[str], *, anchored: bool) -> list:
 class SchemaRetriever:
     """Index the schema once and reuse its embeddings across requests."""
 
-    def __init__(self, schema: DatabaseSchema, embedder: Embedder | None = None) -> None:
+    def __init__(
+        self, schema: DatabaseSchema, embedder: Embedder | None = None, *, db_path: Path | None = None,
+    ) -> None:
         self.schema = schema
         self.embedder = embedder
+        self.db_path = db_path
         self._vectors: list[list[float]] | None = None
         self._embedding_lock = Lock()
         self._documents: dict[str, Counter] = {}
@@ -144,6 +149,8 @@ class SchemaRetriever:
                 if fk.table in schema.tables and fk.table != name:
                     self._graph[name].add(fk.table)
                     self._graph[fk.table].add(name)
+        schema_plurals = {word[:-1] + "ies" if word.endswith("y") else word + "s" for word in frequencies}
+        self._non_entity_words = STOPWORDS | frequencies.keys() | schema_plurals
         n = len(self._documents)
         self._lengths = {name: sum(doc.values()) for name, doc in self._documents.items()}
         self._avg_length = sum(self._lengths.values()) / max(n, 1) or 1
@@ -242,6 +249,25 @@ class SchemaRetriever:
             column_scores[name] = columns
             matches[name] = found_values
 
+        live_matches = {}
+        if self.db_path is not None and mode != "semantic":
+            live_matches = lookup_values(
+                self.db_path, self.schema, question, keyword,
+                schema_signal=any(set(evidence) - {"sample value match"} for evidence in reasons.values()),
+                excluded=self._non_entity_words,
+            )
+            for name, columns in live_matches.items():
+                reasons[name].append("database value match")
+                reliable = any(match.kind != "punctuation-normalized"
+                               for values in columns.values() for match in values)
+                keyword[name] = keyword.get(name, self._bm25(name, words)) + (
+                    0 if matches[name] else 2 if reliable else 1
+                )
+                for column, values in columns.items():
+                    column_scores[name][column] += 1
+                    matched = matches[name].setdefault(column, [])
+                    matched.extend(match.value for match in values if match.value not in matched)
+
         semantic = self._semantic(question) if words and mode != "keyword" else {}
         if mode == "semantic":
             keyword = {}
@@ -296,6 +322,7 @@ class SchemaRetriever:
             ]
             tables[name] = table.model_copy(update={
                 "columns": cols, "foreign_keys": fks[name],
+                "value_matches": live_matches.get(name, {}),
                 "sample_values": {c.name: table.sample_values[c.name]
                                   for c in cols if c.name in table.sample_values},
             })

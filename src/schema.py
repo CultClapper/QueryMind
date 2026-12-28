@@ -13,8 +13,9 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .config import CHINOOK_PATH, PROJECT_ROOT, settings
 
@@ -36,6 +37,14 @@ class ForeignKey(BaseModel):
     from_column: str  # column in this table
 
 
+class ValueMatch(BaseModel):
+    """Internal evidence tying a question span to a stored text value."""
+
+    mention: str
+    kind: Literal["exact", "case-insensitive", "punctuation-normalized"]
+    value: str | None
+
+
 class TableSchema(BaseModel):
     """Semantic-enhanced description of one table."""
 
@@ -44,6 +53,7 @@ class TableSchema(BaseModel):
     synonyms: list[str] = []
     foreign_keys: list[ForeignKey] = []
     sample_values: dict[str, list] = {}
+    value_matches: dict[str, list[ValueMatch]] = Field(default_factory=dict, exclude=True)
 
 
 class DatabaseSchema(BaseModel):
@@ -223,6 +233,13 @@ def format_schema(schema: DatabaseSchema) -> str:
             values = table.sample_values.get(column.name)
             if values:
                 lines.append(f"  values: {', '.join(str(v) for v in values)}")
+            for match in table.value_matches.get(column.name, []):
+                mention = json.dumps(match.mention, ensure_ascii=False)
+                stored = (
+                    f": {json.dumps(match.value, ensure_ascii=False)}"
+                    if match.value is not None and match.value != match.mention else ""
+                )
+                lines.append(f"  question match {mention} ({match.kind}){stored}")
         lines.append("")
 
     lines.append("Relationships:")

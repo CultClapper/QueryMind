@@ -3,7 +3,7 @@ Generate exactly one read-only {dialect} SELECT query that answers the question 
 Rules:
 - Use only the supplied schema.
 - Use the listed foreign-key relationships for joins.
-- Use listed values as written.
+- Use supplied stored values as written. Samples and question matches are non-exhaustive.
 - Return the SQL query only, without Markdown or a trailing semicolon.
 
 {guidance}Schema:

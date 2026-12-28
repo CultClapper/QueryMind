@@ -95,7 +95,9 @@ class QueryMindPipeline:
                 embedder = MiniLMEmbedder(settings.embedding_model_dir)
             except Exception:
                 raise ValueError("Could not initialize the configured MiniLM model") from None
-        self.retriever = SchemaRetriever(self.schema, embedder)
+        self.retriever = SchemaRetriever(
+            self.schema, embedder, db_path=getattr(self.executor, "db_path", None)
+        )
         self.dialect = dialect
         self.classifier = load_intent_classifier()
         self.enable_guidance = enable_guidance

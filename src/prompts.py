@@ -42,18 +42,28 @@ _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 
 
 def cloud_schema_context(schema: DatabaseSchema) -> DatabaseSchema:
-    """Keep retrieved metadata with only explicitly approved sample labels."""
+    """Keep column hints and question text, with only allowlisted stored values."""
     tables = {}
     for name, table in schema.tables.items():
+        allowed_columns = _CLOUD_SAMPLES.get(name, {})
         samples = {}
-        for column, allowed in _CLOUD_SAMPLES.get(name, {}).items():
+        for column, allowed in allowed_columns.items():
             values = [
                 value for value in table.sample_values.get(column, [])
                 if isinstance(value, str) and value in allowed
             ]
             if values:
                 samples[column] = values
-        tables[name] = table.model_copy(update={"sample_values": samples})
+        matches = {
+            column: [
+                match.model_copy(update={
+                    "value": match.value if match.value in allowed_columns.get(column, ()) else None
+                })
+                for match in values
+            ]
+            for column, values in table.value_matches.items()
+        }
+        tables[name] = table.model_copy(update={"sample_values": samples, "value_matches": matches})
     return schema.model_copy(update={"tables": tables})
 
 

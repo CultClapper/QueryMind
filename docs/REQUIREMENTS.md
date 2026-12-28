@@ -2,7 +2,7 @@
 
 - Deliver an academic prototype in approximately 2–3 weeks using free tools and services, with development and deployment on Linux. Target an i5-10500H with 8 GB RAM and a GTX 1650 Max-Q with 4 GB VRAM.
 - Query the predefined Chinook SQLite database. Use Groq as the primary cloud provider and Gemini as the alternative, with automatic fallback and manual selection.
-- Combine keyword and semantic schema retrieval using automatically extracted metadata, curated descriptions, and foreign-key paths. Classify intent with TF-IDF and logistic regression. Use G-SQL-inspired, schema-aware rules alongside LLM generation.
+- Combine keyword and semantic schema retrieval using automatically extracted metadata, curated descriptions, and foreign-key paths. Supplement representative samples with bounded, question-aware SQLite text matches tied to their source columns. Classify intent with TF-IDF and logistic regression. Use G-SQL-inspired, schema-aware rules alongside LLM generation.
 - Ask for clarification for supported Chinook ranking ambiguities. Review SQL semantics and use execution feedback with a shared maximum of two automatic correction attempts. Validate each candidate before read-only execution.
 - Present SQL explanations, retrieved schema and relevance scores, result tables, and automatic charts in a dark chat-and-analytics interface.
 - Persist successful workbench results in a bounded SQLite database separate from the read-only query database. Restore saved results without generation, support individual deletion and confirmed clear-all, and export CSV with spreadsheet formula protection and truncation disclosure.
