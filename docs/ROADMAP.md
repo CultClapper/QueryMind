@@ -23,5 +23,6 @@
 | 09F | Approved and complete | Local SQL filter validation and adaptive semantic repair | Offline reference rows, genuine empty results, equivalent SQL, shared repair budget, and validation overhead |
 | 09G | Approved and complete | Paired live Groq and Gemini regression | Independent reference rows, first and final accuracy, provider failure separation, tokens, and latency |
 | 09H | Approved and complete | Entity separator normalization and aggregate filter scope | Offline replay of all three live regressions, independent result checks, privacy, and bounded repair |
+| 09I | Approved and complete | Focused live regression after entity and aggregate fixes | Ten initial submissions, reference scoring, Prince witness, correction trace, and usage |
 
-All planned batches from 00 through 09H are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.
+All planned batches from 00 through 09I are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.

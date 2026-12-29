@@ -214,8 +214,11 @@ def evaluate(index, question, expected, witness, pipeline, executor, client, sec
     )
 
 
-def run(output, selected, previous=()):
-    expected = references(CHINOOK_PATH)
+def run(output, selected, previous=(), *, plan=None):
+    if plan is None:
+        expected = references(CHINOOK_PATH)
+        plan = [(index, question, rows)
+                for index, ((question, *_), rows) in enumerate(zip(CASES, expected, strict=True), 1)]
     providers = [create_client(mode=name) for name in selected]
     if any(not provider.api_key for provider in providers):
         raise SystemExit("A selected free-tier provider has no configured credential.")
@@ -251,7 +254,7 @@ def run(output, selected, previous=()):
                 max_refinement_attempts=MAX_CORRECTIONS, enable_explanation=False,
             )
             pipeline.retriever.retrieve("List all songs.")
-            for index, ((question, *_), rows) in enumerate(zip(CASES, expected, strict=True), 1):
+            for index, question, rows in plan:
                 if (provider.provider, f"Q{index:02}") in completed:
                     continue
                 record = evaluate(index, question, rows, witness, pipeline, executor, client, secrets, schema)

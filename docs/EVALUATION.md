@@ -139,3 +139,35 @@ Both providers answered the original AC/DC, Metallica list, and Iron Maiden list
 Follow-up should cover two narrow gaps. Check that a normalized comparison actually accounts for the relevant separator without exposing stored spellings to cloud prompts. Extend filter-scope evidence for constructions such as “does … have?” so a count with a known entity cannot silently drop its filter. Regress both locally before spending more quota. This one-pass run cannot estimate consistency or live repair success, and its questions and pipeline settings differ from the historical benchmark, so it does not establish a direct historical accuracy gain.
 
 Reproduce report calculations offline with `.venv/bin/python -m research.report_09g research/chinook_09g_results.jsonl`. Run `.venv/bin/python -m research.regression_09g` without flags to verify the independent references and empty-result witness without provider calls.
+
+## Batch 09I focused live regression
+
+The 2026-12-29 run submitted five questions once per provider after Batch 09H. It reused the Batch 09G models, pinned Chinook fixture, pinned MiniLM Hybrid configuration, 500-row cap, 10-second SQL timeout, and two-correction limit. Provider pacing, temperature, timeout, and retry settings were the same. Explanations and fallback stayed disabled. [Runner and reference plan](../research/regression_09i.py)
+
+Independent references were checked locally before the live run. The comparison reused the 09G strict-projection and verified extra-column scoring, with the unfiltered count as a new scalar reference. Both Prince SQL statements returned zero rows on Chinook and returned the synthetic track on the offline positive-control copy. Output rows and prompts are omitted from the separate trace. It includes SQL candidates, first and final verdicts, review categories, attempts, elapsed times, and actual provider usage. [Batch 09I trace](../research/chinook_09i_results.jsonl)
+
+| ID | Question | Independent result | Groq first → final | Gemini first → final |
+| --- | --- | --- | --- | --- |
+| Q05 | List songs by ACDC. | 18 songs | Correct → Correct | Wrong → Correct, two semantic revisions |
+| Q08 | How many songs does Metallica have? | 112 | Correct → Correct | Correct → Correct |
+| Q01 | List songs by AC/DC. | 18 songs | Correct → Correct | Correct → Correct |
+| Q13 | How many songs are there? | 3,503 | Correct → Correct | Correct → Correct |
+| Q04 | List songs by Prince. | Empty, with positive-control replay | Correct → Correct | Correct → Correct |
+
+| Metric | Groq | Gemini |
+| --- | ---: | ---: |
+| Initial questions / HTTP calls | 5 / 5 | 5 / 7 |
+| Strict-projection accuracy, first → final | 5/5 → 5/5 | 4/5 → 5/5 |
+| Verified extra-column accuracy, first → final | 5/5 → 5/5 | 4/5 → 5/5 |
+| Cases corrected / cases refined | N/A (0 refined) | 1/1 |
+| Mean / median elapsed, including pacing | 6.566 / 7.899 s | 9.818 / 7.684 s |
+| Mean / median elapsed, excluding pacing | 0.742 / 0.746 s | 1.908 / 1.429 s |
+| Reported input / output tokens | 1,312 / 453 | 1,851 / 567 |
+| Mean input / output tokens per reporting call | 262.4 / 90.6 | 264.43 / 81.0 |
+| Availability, authentication, quota or billing errors | 0 | 0 |
+
+All three incorrect 09G provider/question pairs returned the correct final result in this run. Gemini's first ACDC query left the slash unhandled and its first revision repeated the same predicate. Local review raised `incomplete_value_normalization` both times. The second revision used the exact public spelling and returned the 18 reference rows. This trial used three calls and 1,075 input / 347 output tokens. All other trials used one call. No additional initial submissions or repeat trials were made.
+
+The focused run clears the known 09G failures for finalization review. It is one observation per provider and question. Gemini used the entire repair budget for ACDC, so reliability under retries or other spellings remains unmeasured. The canonical AC/DC control uses different wording from 09G Q01, and the total count is new. The historical benchmark and production code were preserved.
+
+Run `.venv/bin/python -m research.regression_09i` without flags to verify the reference plan offline. Reproduce the score with `.venv/bin/python -m research.report_09g research/chinook_09i_results.jsonl`.
