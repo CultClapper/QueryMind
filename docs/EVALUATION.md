@@ -90,3 +90,52 @@ Run status **complete**. Direct trials recorded **52/52**.
 - For Q11, BM25 counted tracks in qualifying albums and returned 45. Hybrid RAG counted albums that had any unsold track and returned 299. Complete schema and full QueryMind counted the 43 albums with no sold track.
 - Full QueryMind offered the expected choices on both ambiguous questions in about 1 ms without model calls. After clarification, Q14 returned the correct names. Q15 ranked the correct three customer IDs but included an extra spending column. Strict output-shape scoring counted Q15 as incorrect. The three baselines were configured for SQL-only generation and guessed on both questions.
 - These are single observations from one model and one curated fixture. Table recall reached its ceiling and masked missing columns. The two ambiguity cases exercise supported metric rules, and the fixture gives the same Q14 top two under both options. The experiment cannot establish generalization, latency differences beyond this run, or the individual contribution of the full pipeline's intent and guidance components. Provider-reported output tokens may include reasoning.
+
+## Batch 09G live provider regression
+
+This separate 2026-12-28 run attempted 12 questions per provider on the pinned Chinook fixture after Batch 09F. It used the configured free-tier Groq `openai/gpt-oss-20b` and Gemini `gemini-3.5-flash-lite` accounts, the same pinned MiniLM Hybrid retrieval and guidance, a 500-row cap, a 10-second SQLite timeout, and at most two corrections. Temperature was 0. Fallback, transport retries, and explanations were disabled. Calls to each provider were spaced by at least eight seconds. Groq used its existing low-reasoning setting and 2,048 completion-token cap. Gemini used the configured endpoint defaults. [Groq limits](https://console.groq.com/docs/rate-limits) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
+The [runner and reference SQL](../research/regression_09g.py) validated expected results before any provider call. “By” refers to the credited album artist. Unordered results were compared as multisets, keeping duplicates. Ranked results were compared in order. The revenue reference uses line-item price times quantity and accepts any one winner or all three tied winners, with a half-cent tolerance. The Prince query was also replayed on a temporary copy with a synthetic matching song to rule out an always-empty answer. Truncated answers were ineligible for correctness.
+
+The [raw trace](../research/chinook_09g_results.jsonl) preserves the original strict-projection scores. The [offline report](../research/report_09g.py) additionally verifies requested entities when a result includes extra relevant columns, such as album title, artist, track ID, or customer ID. Every accepted extra column must match an independently computed projected reference row set. Result rows and prompts are omitted from the trace. It records generated SQL with privacy filtering, per-question first and final flags, semantic review, correction attempts, provider-reported token usage, and latency.
+
+| ID | Question | Expected rows | Groq first → final | Gemini first → final |
+| --- | --- | ---: | --- | --- |
+| Q01 | List me the songs of AC/DC. | 18 | Correct → Correct | Correct → Correct |
+| Q02 | List songs by Metallica. | 112 | Correct → Correct | Correct → Correct |
+| Q03 | List songs by Iron Maiden. | 213 | Correct → Correct | Correct → Correct |
+| Q04 | List songs by Prince. | 0 | Correct → Correct | Unavailable |
+| Q05 | List songs by ACDC. | 18 | Wrong → Wrong | Wrong → Wrong |
+| Q06 | List songs titled Iron Maiden. | 5 | Correct → Correct | Correct → Correct |
+| Q07 | List all albums by AC/DC. | 2 | Correct → Correct | Correct → Correct |
+| Q08 | How many songs does Metallica have? | 1 | Wrong → Wrong | Correct → Correct |
+| Q09 | What is AC/DC's longest song? | 1 | Correct → Correct | Correct → Correct |
+| Q10 | Which AC/DC song generated the most revenue? | 1 winner, or all 3 ties | Correct → Correct | Correct → Correct |
+| Q11 | List customers from Germany. | 4 | Correct → Correct | Correct → Correct |
+| Q12 | Which three genres have the most tracks? | 3 | Correct → Correct | Correct → Correct |
+
+| Metric | Groq | Gemini |
+| --- | ---: | ---: |
+| Scheduled questions attempted | 12/12 | 12/12 |
+| First-attempt execution success | 12/12 | 11/11 scorable |
+| Final execution success | 12/12 | 11/11 scorable |
+| First-attempt result accuracy | 10/12 (83.3%) | 10/11 (90.9%) |
+| Final result accuracy | 10/12 (83.3%) | 10/11 (90.9%) |
+| Final strict-projection score | 6/12 | 9/11 |
+| Accuracy on the 11 jointly scorable questions | 9/11 | 10/11 |
+| Successful corrections / cases refined | N/A (0 cases) | N/A (0 cases) |
+| Mean / median elapsed latency including pacing | 7.379 / 7.992 s | 7.090 / 6.656 s |
+| Mean / median elapsed latency excluding pacing | 0.616 / 0.620 s | 2.487 / 2.298 s |
+| Reported input / output tokens | 3,096 / 1,176 | 2,120 / 711 |
+| Mean input / output tokens per reporting call | 258 / 98 | 192.73 / 64.64 |
+| LLM calls / HTTP attempts | 12 / 12 | 12 / 12 |
+| Unresolved SQL results | Q05, Q08 | Q05 |
+| Provider availability failures | 0 | Q04 (usage unavailable) |
+
+Latency and accuracy summaries exclude Gemini's unavailable trial. Token totals include reported usage only, with 12 reporting calls for Groq and 11 for Gemini. Gemini's availability failure paused the first runner session. The remaining questions resumed once each, without retrying Q04. No semantic issue or correction was triggered on the live SQL. No authentication, quota, or billing errors were reported, and no consistency repeats were made given the availability interruption and unverified remaining headroom.
+
+Both providers answered the original AC/DC, Metallica list, and Iron Maiden list questions correctly. Groq also returned a verified genuine empty result for Prince. Gemini's Prince trial did not yield SQL. Both providers missed compact ACDC despite punctuation-normalized retrieval evidence. Groq folded case only, and Gemini removed spaces, periods, and hyphens while leaving the slash. Groq also counted every track for the Metallica count question. Offline inspection showed that the question had artist value evidence and a join path, but its wording did not produce an explicit filter scope. The current semantic review did not catch these failures.
+
+Follow-up should cover two narrow gaps. Check that a normalized comparison actually accounts for the relevant separator without exposing stored spellings to cloud prompts. Extend filter-scope evidence for constructions such as “does … have?” so a count with a known entity cannot silently drop its filter. Regress both locally before spending more quota. This one-pass run cannot estimate consistency or live repair success, and its questions and pipeline settings differ from the historical benchmark, so it does not establish a direct historical accuracy gain.
+
+Reproduce report calculations offline with `.venv/bin/python -m research.report_09g research/chinook_09g_results.jsonl`. Run `.venv/bin/python -m research.regression_09g` without flags to verify the independent references and empty-result witness without provider calls.

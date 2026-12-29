@@ -21,5 +21,6 @@
 | 09D | Approved and complete | Entity-aware schema ranking and foreign-key retrieval | Offline Hybrid comparison, output and filter roles, ambiguity, FK paths, bounded context, and trace privacy |
 | 09E | Approved and complete | Shared generation and repair safeguards with compact entity-aware prompts | Offline prompt captures, token comparison, refinement, and value privacy regressions |
 | 09F | Approved and complete | Local SQL filter validation and adaptive semantic repair | Offline reference rows, genuine empty results, equivalent SQL, shared repair budget, and validation overhead |
+| 09G | Approved and complete | Paired live Groq and Gemini regression | Independent reference rows, first and final accuracy, provider failure separation, tokens, and latency |
 
-All planned batches from 00 through 09F are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.
+All planned batches from 00 through 09G are complete. Deferred work includes measuring column coverage, broadening the benchmark across datasets and models, and testing correction on a targeted fixture. Screen-reader and spreadsheet-application checks remain open. Conversational follow-ups require separate scope approval.
