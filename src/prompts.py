@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .config import PROJECT_ROOT
 from .schema import DatabaseSchema
+from .value_lookup import normalization_values
 
 PROMPTS_DIR = PROJECT_ROOT / "prompts"
 GENERATION_TEMPLATE = "generate_sql.txt"
@@ -49,6 +50,7 @@ _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 def cloud_schema_context(schema: DatabaseSchema) -> DatabaseSchema:
     """Keep column hints and question text, with only allowlisted stored values."""
     tables = {}
+    spellings = normalization_values(schema)
     for name, table in schema.tables.items():
         allowed_columns = _CLOUD_SAMPLES.get(name, {})
         samples = {}
@@ -62,7 +64,8 @@ def cloud_schema_context(schema: DatabaseSchema) -> DatabaseSchema:
         matches = {
             column: [
                 match.model_copy(update={
-                    "value": match.value if match.value in allowed_columns.get(column, ()) else None
+                    "value": match.value if match.value in allowed_columns.get(column, ()) else None,
+                    "ambiguous": match.ambiguous or len(spellings.get(match.mention.casefold(), ())) > 1,
                 })
                 for match in values
             ]
@@ -100,6 +103,8 @@ def _prompt_schema(
     relationships = []
     evidence: dict[tuple[str, str, str | None], list[str]] = {}
     normalize = False
+    ambiguous = False
+    spellings = normalization_values(schema) if not diagnostic else {}
     for name, table in schema.tables.items():
         labels = reasons.get(name, [])
         role = ""
@@ -131,7 +136,10 @@ def _prompt_schema(
             for match in matches:
                 stored = match.value if match.value != match.mention else None
                 evidence.setdefault((match.mention, match.kind, stored), []).append(qualified)
-                normalize |= match.kind == "punctuation-normalized" and match.value is None
+                if match.kind == "punctuation-normalized":
+                    multiple = match.ambiguous or len(spellings.get(match.mention.casefold(), ())) > 1
+                    ambiguous |= multiple
+                    normalize |= not multiple and match.value is None
     if relationships:
         lines.extend(("Relationships:", *relationships))
     if evidence:
@@ -139,7 +147,12 @@ def _prompt_schema(
             spelling = f", stored {json.dumps(stored, ensure_ascii=False)}" if stored is not None else ""
             lines.append(f"question match {json.dumps(mention, ensure_ascii=False)} ({kind}){spelling}: {', '.join(columns)}")
         if normalize:
-            lines.append("For punctuation-normalized matches with withheld spelling, normalize case and separators on both sides.")
+            lines.append(
+                "For unambiguous matches with withheld spelling, normalize case and separators on both sides. "
+                "Use nested REPLACE for separators (e.g. slash, space, dot, hyphen, underscore, apostrophe); LOWER alone leaves them."
+            )
+        if ambiguous:
+            lines.append("Ambiguous normalized matches may denote different entities; do not merge them on normalized spelling alone.")
     return "\n".join(lines) or "(none)"
 
 

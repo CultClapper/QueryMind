@@ -19,6 +19,7 @@ _RANK_CHOICES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
 _METRIC = re.compile(r"\b(?:revenue|units?|amount|spend(?:ing)?|orders?|invoices?|receipts?|purchases?|tracks counted|count|price|duration|play count|alphabetically|by name|by date)\b")
 
 ISSUE_GUIDANCE = {
+    "incomplete_value_normalization": "The comparison misses the verified value. Use the supplied spelling if available; otherwise fold case and apply the same separator normalization to both operands. Preserve the output and joins.",
     "constant_false_filter": "Replace the unconditional false predicate with the requested database filter. Let the database determine whether it matches rows.",
     "missing_requested_filter": "Apply the requested value filter to the appropriate entity or column. Keep the requested output and join it to the filtering entity if needed.",
     "wrong_filter_column": "Apply the requested value to the intended entity column. Use the retrieval roles and value candidates; a matching title on the output is not a substitute for filtering a related entity.",

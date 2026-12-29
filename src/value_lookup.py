@@ -57,6 +57,27 @@ def _stored_key(value: str) -> str:
     return key
 
 
+def normalization_values(schema: DatabaseSchema) -> dict[str, set[str]]:
+    """Group observed spellings for mentions with a normalized match."""
+    values: dict[str, set[str]] = defaultdict(set)
+    normalized = set()
+    for table in schema.tables.values():
+        for matches in table.value_matches.values():
+            for match in matches:
+                key = match.mention.casefold()
+                if match.kind == "punctuation-normalized":
+                    normalized.add(key)
+                if match.value is not None:
+                    values[key].add(match.value)
+    return {key: values[key] for key in normalized if values[key]}
+
+
+def normalization_key(text: str) -> str:
+    """Compare question and SQL spellings using the same short-code rule."""
+    key = _key(text)
+    return _short_compound(key) or key
+
+
 def _mentions(
     question: str, *, schema_signal: bool, excluded: set[str] | frozenset[str]
 ) -> dict[str, list[str]]:

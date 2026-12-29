@@ -5,6 +5,7 @@ from contextlib import closing
 
 import pytest
 
+from src import value_lookup
 from src.config import CHINOOK_PATH
 from src.executor import SQLExecutor
 from src.intent import IntentPrediction
@@ -55,7 +56,9 @@ _ARTIST_JOIN = (
         ('Customer [output]', 'question match "Germany" (exact): Customer.Country'), ('Table: Invoice',),
     ),
 ])
-def test_scripted_chinook_prompt_contract(question, fixed_sql, expected, excluded):
+def test_scripted_chinook_prompt_contract(question, fixed_sql, expected, excluded, monkeypatch):
+    # This test asserts prompt evidence rather than the soft lookup deadline.
+    monkeypatch.setattr(value_lookup, "_TIMEOUT_SECONDS", 1)
     # The client is still scripted. Its provider label exercises cloud-context redaction.
     client = FakeLLMClient(["SELECT MissingColumn FROM Track", "MissingColumn is unavailable.", fixed_sql])
     client.provider = "groq"

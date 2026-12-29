@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 from .retrieval import RetrievalResult, _label
 from .schema import DatabaseSchema
-from .value_lookup import _stored_key
+from .value_lookup import _stored_key, normalization_key, normalization_values
 
 _END = frozenset("GROUP HAVING ORDER LIMIT WINDOW UNION INTERSECT EXCEPT".split())
 _SOURCE_END = _END | {"WHERE"}
@@ -155,6 +155,101 @@ def _connected(graph: dict[str, set[str]], start: str, target: str) -> bool:
     return False
 
 
+def _literal(tokens: list[str]) -> str | None:
+    tokens = _unparen(tokens)
+    if len(tokens) == 1 and tokens[0].startswith("'") and tokens[0].endswith("'"):
+        return tokens[0][1:-1].replace("''", "'")
+    return None
+
+
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+_ASCII_UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+
+def _value_expression(
+    tokens: list[str], stored: str, sources: dict[str, str], fields: dict[str, set[str]],
+    depth: int = 0,
+) -> tuple[tuple[str, str], str] | None:
+    """Evaluate a small set of SQLite text operations on already retrieved evidence."""
+    tokens = _unparen(tokens)
+    if len(tokens) > 2 and tokens[-2].upper() == "COLLATE" and tokens[-1].upper() in {"BINARY", "NOCASE", "RTRIM"}:
+        tokens = tokens[:-2]
+    if reference := _reference(tokens, sources, fields):
+        return reference, stored
+    if depth >= 12 or len(tokens) < 4 or tokens[1] != "(" or tokens[-1] != ")":
+        return None
+    name = tokens[0].upper()
+    if name not in {"LOWER", "UPPER", "REPLACE", "TRIM"}:
+        return None
+    args = _parts(tokens[2:-1], ",")
+    if len(args) != (3 if name == "REPLACE" else 1):
+        return None
+    result = _value_expression(args[0], stored, sources, fields, depth + 1)
+    if result is None:
+        return None
+    reference, value = result
+    if name == "REPLACE":
+        old, new = _literal(args[1]), _literal(args[2])
+        if not old or new is None or len(new) > 32:
+            return None
+        value = value.replace(old, new)
+    elif name == "TRIM":
+        value = value.strip(" ")
+    else:
+        value = value.translate(_ASCII_LOWER if name == "LOWER" else _ASCII_UPPER)
+    return (reference, value) if len(value) <= 256 else None
+
+
+def _equality(tokens: list[str]) -> list[list[str]]:
+    parts = _parts(_unparen(tokens), "=")
+    return [parts[0], parts[2]] if len(parts) == 3 and not parts[1] else parts
+
+
+def _misses_normalized_value(
+    predicates: list[list[str]], schema: DatabaseSchema, qualifier: str,
+    sources: dict[str, str], fields: dict[str, set[str]],
+) -> bool:
+    groups = normalization_values(schema)
+    if len(groups) != 1:
+        return False
+    mention, spellings = next(iter(groups.items()))
+    if len(spellings) != 1 or mention not in qualifier.casefold():
+        return False
+    stored = next(iter(spellings))
+    key = normalization_key(mention)
+    candidates = {
+        (name.casefold(), column.casefold())
+        for name, table in schema.tables.items() for column, matches in table.value_matches.items()
+        if any(match.mention.casefold() == mention and match.value == stored for match in matches)
+    }
+
+    def branch_misses(branch: list[str]) -> bool:
+        parts = _equality(branch)
+        if len(parts) != 2:
+            return False
+        for expression, literal in (parts, parts[::-1]):
+            value = _literal(literal)
+            if value is None or normalization_key(value) != key:
+                continue
+            result = _value_expression(expression, stored, sources, fields)
+            if result and result[0] in candidates:
+                # Uncollated function calls use binary comparison. A bare
+                # column may instead have a case-insensitive or RTRIM collation.
+                expr = _unparen(expression)
+                if len(expr) > 2 and expr[1] == "(" and not any(t.upper() == "COLLATE" for t in expr):
+                    return result[1] != value
+                return result[1].casefold().rstrip(" ") != value.casefold().rstrip(" ")
+        return False
+
+    for predicate in predicates:
+        top = _unparen(predicate)
+        # Unknown or viable OR branches prevent proof of a mismatch.
+        conjuncts = [top] if len(_parts(top, "OR")) > 1 else _parts(top, "AND")
+        if any(all(branch_misses(branch) for branch in _parts(_unparen(part), "OR")) for part in conjuncts):
+            return True
+    return False
+
+
 def _linked_filters(
     tokens: list[str], top: list[int], words: list[str],
     schema: DatabaseSchema, retrieval: RetrievalResult,
@@ -180,6 +275,12 @@ def _linked_filters(
     if not (parsed := _sources(tokens, top, schema)):
         return []
     sources, fields = parsed
+    predicates = list(_predicates(tokens, top))
+    if any(
+        match.kind == "punctuation-normalized"
+        for table in context.tables.values() for matches in table.value_matches.values() for match in matches
+    ) and _misses_normalized_value(predicates, context, qualifier, sources, fields):
+        return ["incomplete_value_normalization"]
     output_key = output.casefold()
     endpoints = {
         path[0].casefold() if path[-1] == output else path[-1].casefold()
@@ -196,7 +297,7 @@ def _linked_filters(
 
     graph: dict[str, set[str]] = defaultdict(set)
     comparisons = []
-    for predicate in _predicates(tokens, top):
+    for predicate in predicates:
         if len(_parts(_unparen(predicate), "OR")) > 1:
             return []
         for part in _parts(_unparen(predicate), "AND"):
@@ -204,9 +305,7 @@ def _linked_filters(
             constant = _constant(part)
             if constant in _TRUE and (constant != ("TRUE",) or all("true" not in cols for cols in fields.values())):
                 continue
-            split = _parts(part, "=")
-            if len(split) == 3 and not split[1]:
-                split = [split[0], split[2]]
+            split = _equality(part)
             equality = len(split) == 2
             if not equality:
                 split = _parts(part, "LIKE")
@@ -240,7 +339,7 @@ def _linked_filters(
         for match in matches for text in (match.mention, match.value) if text
     }
     accepted_values.add(_stored_key(qualifier.strip().strip(".?!").strip('\"\'')))
-    if kind == "by" and any(
+    if kind in {"by", "aggregate"} and any(
         _label(column) and any(match.kind != "punctuation-normalized" for match in table.value_matches.get(column.name, []))
         for name, table in context.tables.items() if name != output for column in table.columns
     ):

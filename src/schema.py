@@ -43,6 +43,7 @@ class ValueMatch(BaseModel):
     mention: str
     kind: Literal["exact", "case-insensitive", "punctuation-normalized"]
     value: str | None
+    ambiguous: bool = False
 
 
 class TableSchema(BaseModel):

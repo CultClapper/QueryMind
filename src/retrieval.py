@@ -58,6 +58,16 @@ _MAX_HOPS = 5
 _RRF_K = 10
 _MIN_COSINE = 0.42
 _FILTER_MARKER = re.compile(r"\b(by|from|titled|named|called)\b", re.IGNORECASE)
+_COUNT_SUBJECT = re.compile(
+    r"^\s*(?:how many|what is the number of)\s+(.+?)\s+(?:does|do|did|has|have)\s+(.+?)"
+    r"\s+(?:have|own(?:s|ed)?|provide[sd]?|release[sd]?|sell|sold|supply|supplied|produce[sd]?|make|made)\s*[?!.]*$",
+    re.IGNORECASE,
+)
+_AGGREGATE_OF = re.compile(
+    r"^\s*((?:(?:what (?:is|was)|show(?: me)?|calculate)\s+)?(?:the\s+)?"
+    r"(?:total|sum|average|mean)\s+.+?)\s+(?:of|for)\s+(.+?)\s*[?!.]*$",
+    re.IGNORECASE,
+)
 _SORT_PREFIX = re.compile(r"\b(?:order(?:ed)?|sort(?:ed)?|group(?:ed)?|rank(?:ed)?)\s*$", re.IGNORECASE)
 _VALUE_STRENGTH = {"exact": 3, "case-insensitive": 2, "punctuation-normalized": 1}
 _LABEL_TERMS = {"name", "title", "label"}
@@ -205,7 +215,39 @@ class SchemaRetriever:
                     pending.append([*path, neighbor])
         return []
 
+    def _output_tables(self, prefix: str) -> list[str]:
+        words = _tokens(prefix)
+        return [
+            name for name, phrases in self._table_terms.items()
+            if any(phrase and any(words[i:i + len(phrase)] == phrase for i in range(len(words)))
+                   for phrase in phrases)
+        ]
+
+    def _aggregate_scope(self, question: str) -> tuple[str, str, str] | None:
+        count = _COUNT_SUBJECT.fullmatch(question)
+        match = count or _AGGREGATE_OF.fullmatch(question)
+        if not match:
+            return None
+        prefix, qualifier = match.groups()
+        names = self._output_tables(prefix)
+        if not names and not count:
+            terms = set(_tokens(prefix))
+            names = [
+                name for name, table in self.schema.tables.items()
+                if any(
+                    not column.primary_key
+                    and any(affinity in column.type.upper() for affinity in ("INT", "REAL", "FLOAT", "DOUBLE", "NUMERIC", "DECIMAL"))
+                    and any(_contains(terms, label) for label in (column.name, *column.synonyms))
+                    for column in table.columns
+                )
+            ]
+        if len(names) == 1:
+            return names[0], "aggregate", qualifier
+        return None
+
     def _filter_scope(self, question: str) -> tuple[str, str, str] | None:
+        if aggregate := self._aggregate_scope(question):
+            return aggregate
         quotes = list(_QUOTED.finditer(question))
         marker = next((candidate for candidate in _FILTER_MARKER.finditer(question)
                        if not any(quote.start() < candidate.start() < quote.end() for quote in quotes)), None)
@@ -215,12 +257,7 @@ class SchemaRetriever:
         kind = marker.group().lower()
         if kind == "by" and _SORT_PREFIX.search(prefix):
             return None
-        words = _tokens(prefix)
-        names = [
-            name for name, phrases in self._table_terms.items()
-            if any(phrase and any(words[i:i + len(phrase)] == phrase for i in range(len(words)))
-                   for phrase in phrases)
-        ]
+        names = self._output_tables(prefix)
         qualifier = question[marker.end():].strip()
         if len(names) == 1 and qualifier:
             return names[0], kind, qualifier
@@ -336,7 +373,7 @@ class SchemaRetriever:
         value_scores = {}
         if self.db_path is not None and mode != "semantic":
             scope = self._filter_scope(question)
-            related = self._related_parents(scope[0]) if scope and scope[1] == "by" else {}
+            related = self._related_parents(scope[0]) if scope and scope[1] in {"by", "aggregate"} else {}
             live_matches = lookup_values(
                 self.db_path, self.schema, question, keyword,
                 schema_signal=any(set(evidence) - {"sample value match"} for evidence in reasons.values()),
@@ -344,9 +381,20 @@ class SchemaRetriever:
             )
             if scope:
                 output, kind, qualifier = scope
-                live_matches = self._scope_values(output, kind, qualifier, live_matches)
+                scoped = self._scope_values(output, kind, qualifier, live_matches)
+                if kind == "aggregate" and not any(
+                    name != output or any(
+                        column.name in columns and not _label(column)
+                        for column in self.schema.tables[name].columns
+                    )
+                    for name, columns in scoped.items()
+                ):
+                    scope = None
+                else:
+                    live_matches = scoped
+            if scope:
                 reasons[output].append("requested output entity")
-                if related and not live_matches and table_anchors <= {output}:
+                if kind == "by" and related and not live_matches and table_anchors <= {output}:
                     if set(_tokens(qualifier)) - self._non_entity_words:
                         deepest = max(related.values())
                         endpoints = [name for name, depth in related.items() if depth == deepest]
