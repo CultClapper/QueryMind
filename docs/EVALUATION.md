@@ -171,3 +171,16 @@ All three incorrect 09G provider/question pairs returned the correct final resul
 The focused run clears the known 09G failures for finalization review. It is one observation per provider and question. Gemini used the entire repair budget for ACDC, so reliability under retries or other spellings remains unmeasured. The canonical AC/DC control uses different wording from 09G Q01, and the total count is new. The historical benchmark and production code were preserved.
 
 Run `.venv/bin/python -m research.regression_09i` without flags to verify the reference plan offline. Reproduce the score with `.venv/bin/python -m research.report_09g research/chinook_09i_results.jsonl`.
+
+## Interpreting the final evidence
+
+| Evidence | What it establishes |
+| --- | --- |
+| Offline unit, fixture, and scripted-provider checks | Expected local behavior, including read-only enforcement, result equality for known SQL, and controlled correction. The scripted provider supplies canned responses. |
+| Historical benchmark | The preserved 15-question evaluation under its original settings, including 13 direct trials per arm and two clarification cases. |
+| Batch 09G live comparison | Groq first and final 10/12 and Gemini first and final 10/11 with one unavailable attempt, under independently verified extra-column scoring. Strict scores were 6/12 and 9/11. No correction triggered. |
+| Batch 09I focused live retest | Groq 5/5 first and final. Gemini 4/5 first and 5/5 final after two repairs on one case. Strict and verified extra-column scores agreed. Both providers returned genuine empty Prince results. |
+
+Fake-provider counts are whitespace estimates. The 09E and 09H prompt comparisons use local MiniLM WordPiece counts and estimate prompt size only. The 09G and 09I traces record actual token usage where the provider reported it. Missing usage on Gemini's 09G availability failure is excluded from reported token averages. Provider availability is separate from SQL correctness.
+
+The focused 09I final score covers five selected questions per provider, with one initial submission each. It supports closing the known regressions on this fixture. It does not estimate overall accuracy, generation consistency, or performance on other schemas. The 09G, 09I, and historical results retain their original question sets, run conditions, and scoring records.

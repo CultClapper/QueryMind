@@ -10,10 +10,12 @@ Use Python 3.12 with SQLite 3.37 or later. From the repository root:
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-LLM_PROVIDER=fake EMBEDDING_MODEL_DIR= python -m uvicorn app:app --host 127.0.0.1
+demo_dir=$(mktemp -d)
+LLM_PROVIDER=fake EMBEDDING_MODEL_DIR= HISTORY_DATABASE_PATH="$demo_dir/history.sqlite" \
+  python -m uvicorn app:app --host 127.0.0.1
 ```
 
-Open the [workbench](http://127.0.0.1:8000/) or [API docs](http://127.0.0.1:8000/docs). The stock fake provider supplies canned `SELECT 1` and requires no key. Use “List the available digital file types” to see the canned result. A question that asks for a count can trigger semantic review and fail with the stock fake. Run `LLM_PROVIDER=fake EMBEDDING_MODEL_DIR= python -m src.pipeline` for the scripted Chinook count, which returns 3,503. See the [demo guide](docs/DEMO.md) for a short walkthrough.
+Open the [workbench](http://127.0.0.1:8000/) or [API docs](http://127.0.0.1:8000/docs). The stock fake provider supplies canned `SELECT 1` and requires no key. Enter “List track names.” to verify the offline request path. A question that asks for a count can trigger semantic review and fail with the stock fake. Run `LLM_PROVIDER=fake EMBEDDING_MODEL_DIR= python -m src.pipeline` for the scripted Chinook count, which returns 3,503. The [demo guide](docs/DEMO.md) includes scripted refinement and verified Chinook answers.
 
 ## Configuration
 
@@ -57,5 +59,5 @@ LLM_PROVIDER=fake EMBEDDING_MODEL_DIR="$model_dir" python -m uvicorn app:app --h
 
 - [Approved requirements and G-SQL traceability](docs/REQUIREMENTS.md)
 - [Architecture](docs/ARCHITECTURE.md) and [interface design](docs/DESIGN.md)
-- [Verification commands](docs/TESTING.md) and [benchmark methodology and results](docs/EVALUATION.md)
+- [Verification commands](docs/TESTING.md) and [evaluation evidence and limitations](docs/EVALUATION.md#interpreting-the-final-evidence)
 - [Roadmap](docs/ROADMAP.md) and [handoff](docs/HANDOFF.md)

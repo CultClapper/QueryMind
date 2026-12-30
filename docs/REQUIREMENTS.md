@@ -6,7 +6,7 @@
 - Ask for clarification for supported Chinook ranking ambiguities. Review SQL semantics and use execution feedback with a shared maximum of two automatic correction attempts. Validate each candidate before read-only execution.
 - Present SQL explanations, retrieved schema and relevance scores, result tables, and automatic charts in a dark chat-and-analytics interface.
 - Persist successful workbench results in a bounded SQLite database separate from the read-only query database. Restore saved results without generation, support individual deletion and confirmed clear-all, and export CSV with spreadsheet formula protection and truncation disclosure.
-- Evaluate against 10–15 manually verified Chinook questions. The completed evaluation contains 15 cases and keeps future conversational follow-ups outside this feature freeze. [Evaluation](EVALUATION.md)
+- Evaluate against 10–15 manually verified Chinook questions. The historical benchmark contains 15 cases. The later 09G provider comparison and 09I focused retest use separate question sets and result traces. Conversational follow-ups remain outside this feature freeze. [Evaluation](EVALUATION.md#interpreting-the-final-evidence)
 
 The approved dark workbench layout, visual tokens, and interaction requirements are in [DESIGN.md](DESIGN.md).
 

@@ -89,11 +89,11 @@ For a stateless clarification smoke test, send `{"question":"Which are the top t
 
 ## Browser workbench
 
-Start FastAPI with the fake provider and open `http://127.0.0.1:8000/`. Check the initial workspace, keyboard focus and navigation, both pane toggles, and provider selection. Submit an independent question and verify the result is under its own heading and that reported provider and retrieval details match the response. Fake mode uses canned SQL. Use a deterministic fake fixture with a small row cap to verify empty results, truncation, and literal rendering of markup. Exercise an HTTP failure and check that the page shows a fixed message.
+Start FastAPI with the fake provider and open `http://127.0.0.1:8000/`. For stock BM25, enter “List track names.” to verify the canned result. Check the initial workspace, keyboard focus and navigation, both pane toggles, and provider selection. Submit an independent question and verify the result is under its own heading and that reported provider and retrieval details match the response. Fake mode uses canned SQL. Use a deterministic fake fixture with a small row cap to verify empty results, truncation, and literal rendering of markup. Exercise an HTTP failure and check that the page shows a fixed message.
 
 Submit “Which are the top three artists?” and check that it asks for a sales measure. Verify that selecting a choice sends the original question and provider selection with the option ID, even if the composer provider has since changed. During a request, repeated submission should produce only one POST. Check 1366×768, 1920×1080, and a narrow viewport, including keyboard access to horizontally scrolling tables and panels.
 
-Repeat in Chromium and Firefox. Verify the database filename, example prefilling without submission, actual provider and retrieval metadata, compact clarification options, and the default collapsed table for a complete metric row. Check that highlighted SQL can be copied verbatim. On mobile, open history, navigate with the keyboard, and verify that opening a saved result closes history, marks the selection, and focuses the result heading. Check keyboard focus and run axe on representative workspace and dialog states.
+Repeat in Chromium and Firefox. Verify the database filename, example prefilling without submission, actual provider and retrieval metadata, compact clarification options, and the default collapsed table for a complete metric row. Check that highlighted SQL can be copied verbatim. On mobile, open history, navigate with the keyboard, and verify that opening a saved result closes history, marks the selection, and focuses the result heading. Check keyboard focus and run axe on representative workspace and dialog states. In the reveal check, observe intermediate frames and all four settled states at desktop widths. Verify that panel content stays stationary, controls remain usable, and rapid reversals, stacked layouts, and reduced motion behave as expected.
 
 For live screenshots, start the optional MiniLM setup with a temporary history database, choose an explicit free-tier provider already configured in `.env`, and disable explanations. Verify that the result reports Hybrid and compare it against the pinned fixture before capturing desktop and mobile from the same result.
 
@@ -108,3 +108,13 @@ In the browser, compare metric values and chart labels and points with the assoc
 Run `python -m pytest -q tests/test_history.py` using the repository virtual environment. The tests write only to temporary databases. Run `node --test tests/frontend_*.cjs` for the chart and CSV tests.
 
 For browser verification, point `HISTORY_DATABASE_PATH` at a temporary file and run FastAPI on loopback with a deterministic fake provider. Submit a chartable result, restart the server, and reopen the result from the sidebar. Confirm that its chart, table, and inspector match the original response and that reopening sends no `POST /query`. Test individual deletion, cancel and confirm clear-all, unavailable history, and recovery after failed deletion. Verify the mobile sidebar and keyboard focus in the confirmation dialog. Download CSV from a complete and a truncated result and compare the downloaded bytes, headers, row count, and filename with the corresponding result.
+
+
+## Final regression evidence
+
+The full offline suite includes `tests/test_live_regression_corrections.py`, which replays the three captured 09G SQL failures with scripted responses and compares the repaired results with independent references. The [evaluation summary](EVALUATION.md#interpreting-the-final-evidence) separates this coverage from live generation. Reproduce saved comparisons without provider requests:
+
+```bash
+python -m research.report_09g research/chinook_09g_results.jsonl
+python -m research.report_09g research/chinook_09i_results.jsonl
+```
